@@ -104,6 +104,12 @@
       "evidence": [
         "internal/application/usecases/uplink.go",
         "internal/domain/storagejob/transitions.go"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "records the container in the rack and finishes the store step"
+        }
       ]
     },
     {
@@ -128,6 +134,12 @@
       "evidence": [
         "internal/application/usecases/uplink.go",
         "internal/domain/storagejob/transitions.go"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "reads the scan and moves the order on, or holds the container"
+        }
       ]
     },
     {
@@ -152,6 +164,12 @@
       "evidence": [
         "internal/application/usecases/uplink.go",
         "internal/domain/storagejob/transitions.go"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "holds the container, re-plans a store once, or ends the transport"
+        }
       ]
     },
     {
@@ -177,6 +195,12 @@
       "evidence": [
         "internal/application/usecases/uplink.go",
         "internal/domain/equipment/unit.go"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "keeps the unit's state; a store refused for the fault is re-planned once, else the transport ends"
+        }
       ]
     },
     {
@@ -199,7 +223,7 @@
         {
           "system": "AS/RS equipment (PLC)",
           "outside": true,
-          "does": "is asked to stop the job it holds, and answers"
+          "does": "ends the transport as cancelled when it asked for the cancellation"
         }
       ],
       "evidence": [
@@ -227,6 +251,12 @@
       ],
       "evidence": [
         "internal/application/usecases/acks.go"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "ends the transport as cancelled when it asked for the stop"
+        }
       ]
     },
     {
@@ -248,6 +278,12 @@
       "evidence": [
         "internal/application/usecases/acks.go",
         "docs/adr/0002-telegram-conformance-and-aisle-scheduling.md"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "re-plans a store once through another input, else ends the transport"
+        }
       ]
     },
     {
@@ -307,6 +343,12 @@
       "evidence": [
         "internal/application/usecases/aisle.go",
         "internal/domain/capacity/capacity.go"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "refreshes the rack's capacity and republishes it if a number moved"
+        }
       ]
     },
     {
@@ -344,7 +386,7 @@
       "evidence": "docs/adr/0002-telegram-conformance-and-aisle-scheduling.md"
     },
     {
-      "text": "No fleet context consumes the five published facts yet: the material flow system meant to read them, and fault cases for equipment faults, are designed, not built.",
+      "text": "Only the material flow controller reads the five published facts. Fault cases for equipment faults, and any other reader, are designed, not built.",
       "evidence": "docs/adr/0003-cloudevents-envelope-and-type-catalogue.md"
     },
     {
