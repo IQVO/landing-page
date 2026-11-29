@@ -136,6 +136,76 @@
       ]
     },
     {
+      "title": "Register a reusable tote",
+      "story": "A tote is labelled once and registered by the plate printed on it. Registering again changes nothing, and a plate already used by a sealed case is refused: one set of plates for every container.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Floor operator"
+      },
+      "command": {
+        "name": "RegisterTote",
+        "operationId": "registerTote"
+      },
+      "aggregate": "Tote",
+      "events": [
+        "ToteRegistered"
+      ],
+      "evidence": [
+        "internal/application/usecases/register_tote.go",
+        "internal/domain/container/tote.go"
+      ]
+    },
+    {
+      "title": "Fill a tote with loose items",
+      "story": "At a decant station the operator scans the item, then the tote. The items are stowed into the tote's current bin under the same placement and capacity rules as a plain stow, and the tote is marked as filled.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Floor operator"
+      },
+      "reads": [
+        "Where the tote is",
+        "Placement rules of the bin"
+      ],
+      "command": {
+        "name": "FillTote",
+        "operationId": "fillTote"
+      },
+      "aggregate": "Tote",
+      "events": [
+        "ToteFilled",
+        "BinStockLevelChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/fill_tote.go",
+        "internal/domain/container/tote.go"
+      ]
+    },
+    {
+      "title": "Stow a tote with everything in it",
+      "story": "The operator scans the tote, then the bin. The tote and all its contents move to the new bin together, or not at all. A tote holding reserved stock cannot move.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Floor operator"
+      },
+      "reads": [
+        "Contents of the tote",
+        "Placement rules of the bin"
+      ],
+      "command": {
+        "name": "StowTote",
+        "operationId": "stowTote"
+      },
+      "aggregate": "Tote",
+      "events": [
+        "ToteStowed",
+        "BinStockLevelChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/stow_tote.go",
+        "internal/domain/container/tote.go"
+      ]
+    },
+    {
       "title": "Hold a damaged line out of stock",
       "story": "A line received as Damaged is never usable. It becomes a held unit that waits for a decision, and its units stay out of usable stock.",
       "trigger": {

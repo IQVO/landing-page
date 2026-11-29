@@ -1,0 +1,361 @@
+{
+  "context": "amr-fleet-control",
+  "oneLine": "Drives the robot fleet: gives each transport leg to the nearest free robot, keeps robots apart on a shared map, and publishes seven facts about what happened.",
+  "pivotal": [
+    "LegAssigned",
+    "ContainerPickedUp",
+    "LegCompleted",
+    "LegFailed",
+    "FleetCapacityChanged"
+  ],
+  "rows": [
+    {
+      "title": "Request a transport leg",
+      "story": "The material flow controller names a container and two handoff points. A leg to an unknown or unreachable point, for a container already moving, or while no robot is online, is refused at once; otherwise it waits for a robot.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Material flow control"
+      },
+      "reads": [
+        "Handoff points on the map",
+        "Robots online"
+      ],
+      "command": {
+        "name": "RequestLeg",
+        "operationId": "requestLeg"
+      },
+      "aggregate": "Mission",
+      "evidence": [
+        "internal/application/usecases/legs.go",
+        "internal/domain/mission/mission.go"
+      ]
+    },
+    {
+      "title": "Give a waiting leg to the nearest robot",
+      "story": "Whenever a leg is waiting and a robot is free, the nearest one by route length gets it, with its battery and key as tie-breakers. Its first stretch of road is reserved and the order goes out over the robot link.",
+      "trigger": {
+        "kind": "event",
+        "event": "RobotStateChanged"
+      },
+      "policy": "Whenever a leg waits and a robot is free, the nearest assignable robot takes the next leg in acceptance order",
+      "reads": [
+        "Robots and their battery",
+        "Reserved nodes and edges"
+      ],
+      "command": {
+        "name": "AssignLeg",
+        "via": "policy"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "LegAssigned"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "notes which robot carries the leg"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/traffic.go",
+        "internal/domain/dispatch/dispatch.go",
+        "internal/domain/mission/transitions.go"
+      ]
+    },
+    {
+      "title": "The robot picks up the container",
+      "story": "The robot reports that its pick action finished at the leg's start point. The leg is now carrying the container and the fact is published.",
+      "trigger": {
+        "kind": "external",
+        "system": "Robot (VDA 5050)",
+        "event": "State report",
+        "outside": true
+      },
+      "policy": "Whenever a robot reports its pick action finished, the leg becomes picked up",
+      "command": {
+        "name": "HandleState",
+        "via": "policy"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "ContainerPickedUp"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "moves the container onto the robot; confirms the pickup at an AS/RS output port or frees a station slot"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/uplink.go",
+        "internal/domain/mission/transitions.go"
+      ]
+    },
+    {
+      "title": "The robot drops the container",
+      "story": "The robot reports that its drop action finished at the leg's end point. The leg is complete, the robot is free again and the fact is published.",
+      "trigger": {
+        "kind": "external",
+        "system": "Robot (VDA 5050)",
+        "event": "State report",
+        "outside": true
+      },
+      "policy": "Whenever a robot reports its drop action finished, the leg is completed",
+      "command": {
+        "name": "HandleState",
+        "via": "policy"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "LegCompleted"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "records the container at its destination; starts the next leg or completes the transport"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/uplink.go",
+        "internal/domain/mission/transitions.go"
+      ]
+    },
+    {
+      "title": "A robot cannot finish its leg",
+      "story": "A robot rejects the order, fails to pick or drop, or reports a fatal fault. The leg ends with one plain reason, and says whether the container is still on the robot.",
+      "trigger": {
+        "kind": "external",
+        "system": "Robot (VDA 5050)",
+        "event": "State report",
+        "outside": true
+      },
+      "policy": "Whenever a robot reports a failed action, a rejected order or a fatal error, the leg fails with that reason",
+      "command": {
+        "name": "HandleState",
+        "via": "policy"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "LegFailed"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "retries the leg for robot trouble, or puts the container on hold and ends the transport"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/uplink.go",
+        "internal/domain/mission/transitions.go"
+      ]
+    },
+    {
+      "title": "Cancel a transport leg",
+      "story": "The material flow controller cancels a leg. One still waiting for a robot is cancelled at once; one already with a robot asks the robot to cancel its order, and the robot's answer ends the leg.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Material flow control"
+      },
+      "command": {
+        "name": "CancelLeg",
+        "operationId": "cancelLeg"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "LegFailed"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "marks the transport cancelled once the leg ends"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/legs.go",
+        "internal/domain/mission/transitions.go"
+      ]
+    },
+    {
+      "title": "Give up on a silent or stuck robot",
+      "story": "A robot that stays silent, held or blocked too long loses its leg, and so does an order the robot never answers after its resends. Each ends with its own reason, so the controller can tell a retry from a real fault.",
+      "trigger": {
+        "kind": "timer",
+        "name": "One-second tick"
+      },
+      "policy": "Whenever a robot is stopped or held too long, or an order stays unanswered, fail its leg",
+      "command": {
+        "name": "Tick",
+        "via": "timer"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "LegFailed"
+      ],
+      "evidence": [
+        "internal/application/usecases/tick.go",
+        "internal/domain/mission/transitions.go"
+      ]
+    },
+    {
+      "title": "Recover after a restart",
+      "story": "At boot, every open leg made on an older map version fails as retired, and every robot is asked for its state at once before the fleet carries on.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Boot recovery"
+      },
+      "policy": "At boot, fail legs of a retired map and ask every robot for its state",
+      "command": {
+        "name": "Recover",
+        "via": "timer"
+      },
+      "aggregate": "Mission",
+      "events": [
+        "LegFailed"
+      ],
+      "evidence": [
+        "internal/application/usecases/tick.go",
+        "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+      ]
+    },
+    {
+      "title": "A robot changes state",
+      "story": "Each robot's connection and state reports are folded into one view: online, stopped, held, charging. A change is published; nothing in the fleet reads it yet.",
+      "trigger": {
+        "kind": "external",
+        "system": "Robot (VDA 5050)",
+        "event": "Connection message",
+        "outside": true
+      },
+      "policy": "Whenever a robot's state or connection changes, publish the change",
+      "updates": [
+        "Robot registry"
+      ],
+      "command": {
+        "name": "HandleConnection",
+        "via": "policy"
+      },
+      "aggregate": "Robot",
+      "events": [
+        "RobotStateChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/uplink.go",
+        "internal/domain/robot/robot.go"
+      ]
+    },
+    {
+      "title": "Two robots wait on each other",
+      "story": "When robots wait for nodes in a circle, the cycle is published once and the youngest leg is re-routed around the nodes others hold. A cycle that lasts too long fails that leg as blocked.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Fleet scheduling pass"
+      },
+      "policy": "Whenever robots wait on each other in a circle, report it once and re-route the youngest leg",
+      "reads": [
+        "Who waits for which node"
+      ],
+      "command": {
+        "name": "DetectDeadlocks",
+        "via": "timer"
+      },
+      "aggregate": "FleetMap",
+      "events": [
+        "DeadlockDetected"
+      ],
+      "evidence": [
+        "internal/application/usecases/traffic.go",
+        "internal/domain/fleetmap/deadlock.go"
+      ]
+    },
+    {
+      "title": "Charge and park idle robots",
+      "story": "An idle robot below the charge threshold drives to the nearest free charger and charges up; an idle robot off a parking spot drives to the nearest free one. These trips publish nothing.",
+      "trigger": {
+        "kind": "event",
+        "event": "RobotStateChanged"
+      },
+      "policy": "Whenever an idle robot is low on battery or off a parking spot, send it to the nearest free charger or parking node",
+      "command": {
+        "name": "ChargeAndPark",
+        "via": "policy"
+      },
+      "aggregate": "Mission",
+      "evidence": [
+        "internal/application/usecases/traffic.go",
+        "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+      ]
+    },
+    {
+      "title": "Publish what the fleet can do",
+      "story": "Every change of robots, queued legs or active legs renews the fleet's numbers. The new capacity is published only when a number actually moved.",
+      "trigger": {
+        "kind": "event",
+        "event": "LegCompleted"
+      },
+      "policy": "Whenever a count changes, publish the fleet's capacity",
+      "command": {
+        "name": "RefreshCapacity",
+        "via": "policy"
+      },
+      "aggregate": "Snapshot",
+      "events": [
+        "FleetCapacityChanged"
+      ],
+      "then": [
+        {
+          "system": "material-flow-control",
+          "does": "refreshes its view of how much the fleet can take"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/fleet.go",
+        "internal/domain/capacity/capacity.go"
+      ]
+    },
+    {
+      "title": "Let an agent look, not touch",
+      "story": "A read-only agent surface answers what the fleet looks like, which legs are open and where a robot is. It cannot request or cancel a leg; an agent that must move a container asks the material flow controller.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operations agent"
+      },
+      "reads": [
+        "Fleet",
+        "Open legs",
+        "Robots"
+      ],
+      "command": {
+        "name": "get_fleet",
+        "via": "mcp"
+      },
+      "evidence": [
+        "internal/adapters/inbound/mcp/server.go",
+        "docs/adr/0006-read-only-mcp-and-a2a-surfaces.md"
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "text": "Nothing reads RobotStateChanged or DeadlockDetected yet: the exception manager is named as the reader of deadlocks, but it consumes none of this fleet's facts.",
+      "evidence": "docs/adr/0003-cloudevents-outbox-and-the-seven-facts.md"
+    },
+    {
+      "text": "The map is a file loaded at boot. The building's travel graph carries no coordinates and no event announces it, so a connection to facility layout waits.",
+      "evidence": "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+    },
+    {
+      "text": "A rejection reported on a full list of 50 errors is not seen; that order stays unanswered until the resend limit fails it, about 20 seconds later.",
+      "evidence": "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+    },
+    {
+      "text": "Robots are discovered, not registered: any robot on the broker's topics joins the fleet.",
+      "evidence": "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+    }
+  ],
+  "opportunities": [
+    {
+      "text": "Read the map from facility layout through a translation layer once that context registers ports, stations and coordinates.",
+      "evidence": "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+    }
+  ]
+}
