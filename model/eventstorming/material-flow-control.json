@@ -1,0 +1,405 @@
+{
+  "context": "material-flow-control",
+  "oneLine": "Turns a warehouse transport request into a finished move of a container across the rack and the robots, and knows where every container physically is.",
+  "pivotal": [
+    "TransportAccepted",
+    "ContainerArrivedAtStation",
+    "TransportCompleted",
+    "TransportFailed",
+    "ContainerSentToClarification"
+  ],
+  "rows": [
+    {
+      "title": "Accept a transport request",
+      "story": "The warehouse execution system asks to move a container. From local knowledge only, the request is checked, a route over the rack and the robots is planned and an order is opened. The same request id always gets the same answer.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Warehouse execution system"
+      },
+      "reads": [
+        "Where each container is",
+        "Subsystem capacity",
+        "The floor layout"
+      ],
+      "command": {
+        "name": "RequestTransport",
+        "operationId": "requestTransport"
+      },
+      "aggregate": "Order",
+      "events": [
+        "TransportAccepted"
+      ],
+      "evidence": [
+        "internal/application/usecases/requests.go",
+        "internal/domain/transportorder/order.go",
+        "internal/domain/routing/routing.go"
+      ]
+    },
+    {
+      "title": "Refuse a request that cannot be done",
+      "story": "A request is refused at once, with a plain reason, when the container is unknown at its source or already moving, the destination cannot be reached, or a machine on the route is unavailable. The refusal is recorded and published.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Warehouse execution system"
+      },
+      "reads": [
+        "Where each container is",
+        "Subsystem capacity"
+      ],
+      "command": {
+        "name": "RequestTransport",
+        "operationId": "requestTransport"
+      },
+      "aggregate": "Request",
+      "events": [
+        "TransportRejected"
+      ],
+      "evidence": [
+        "internal/application/usecases/requests.go",
+        "internal/domain/transportrequest/request.go"
+      ]
+    },
+    {
+      "title": "Send each step to the right machine",
+      "story": "The next step of an order is sent, in order, to the rack controller or the robot fleet. A refusal that can be retried, an error or a timeout is tried again until a deadline, then the step fails.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Dispatcher"
+      },
+      "policy": "Whenever a step is due, send it to the machine that owns it, in order",
+      "command": {
+        "name": "DispatchDue",
+        "via": "timer"
+      },
+      "aggregate": "Order",
+      "evidence": [
+        "internal/application/usecases/dispatch.go",
+        "docs/adr/0002-material-flow-layout-routing-and-the-command-outbox.md"
+      ]
+    },
+    {
+      "title": "The rack stores a container",
+      "story": "The rack controller says the container is in the rack. The registry now knows it there, and the order's store step is done.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "ContainerStored"
+      },
+      "policy": "Whenever the rack stores a container, record where it is and finish the store step",
+      "updates": [
+        "Where each container is"
+      ],
+      "command": {
+        "name": "OnContainerStored",
+        "via": "policy"
+      },
+      "aggregate": "Order",
+      "evidence": [
+        "internal/application/usecases/asrs_facts.go",
+        "internal/domain/containertrack/track.go"
+      ]
+    },
+    {
+      "title": "A retrieved container reaches its port",
+      "story": "The container waits at the rack's output port. A clean read moves the order on to the next step; a failed read or a wrong container puts the container on hold.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "ContainerPresentedAtPort"
+      },
+      "policy": "Whenever the rack presents a container at a port, read the scan and either go on or hold it",
+      "updates": [
+        "Where each container is"
+      ],
+      "command": {
+        "name": "OnContainerPresented",
+        "via": "policy"
+      },
+      "aggregate": "Order",
+      "events": [
+        "ContainerSentToClarification",
+        "TransportFailed"
+      ],
+      "evidence": [
+        "internal/application/usecases/asrs_facts.go",
+        "internal/domain/containertrack/track.go"
+      ]
+    },
+    {
+      "title": "The rack cannot run a job",
+      "story": "A container missing from its port, or one the rack finds elsewhere than its map said, goes on hold. A store refused for an equipment fault is planned once more through another input; any other failure ends the transport.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "StorageJobFailed"
+      },
+      "policy": "Whenever a rack job fails, hold the container, re-plan a store once, or end the transport",
+      "command": {
+        "name": "OnStorageJobFailed",
+        "via": "policy"
+      },
+      "aggregate": "Track",
+      "events": [
+        "ContainerSentToClarification",
+        "TransportFailed"
+      ],
+      "evidence": [
+        "internal/application/usecases/asrs_facts.go",
+        "internal/application/usecases/flow.go",
+        "internal/domain/containertrack/track.go"
+      ]
+    },
+    {
+      "title": "Remember each rack unit's state",
+      "story": "The state of each rack unit is kept for the read views. It does not move the capacity numbers; those come from the capacity fact.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "EquipmentStateChanged"
+      },
+      "policy": "Whenever a rack unit changes state, keep the new state",
+      "updates": [
+        "Rack unit states"
+      ],
+      "command": {
+        "name": "OnEquipmentStateChanged",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/application/usecases/asrs_facts.go"
+      ]
+    },
+    {
+      "title": "Keep the rack's capacity in view",
+      "story": "The rack's free units and open jobs are copied into this context's own capacity view. A new capacity is published when a published number moved, and a request for an unavailable machine is refused.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "AsrsCapacityChanged"
+      },
+      "policy": "Whenever the rack's capacity changes, refresh its snapshot and publish it if a number moved",
+      "updates": [
+        "Subsystem capacity"
+      ],
+      "command": {
+        "name": "OnAsrsCapacityChanged",
+        "via": "policy"
+      },
+      "aggregate": "Snapshot",
+      "events": [
+        "SubsystemCapacityChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/asrs_facts.go",
+        "internal/domain/capacity/capacity.go"
+      ]
+    },
+    {
+      "title": "A robot takes a leg",
+      "story": "The robot fleet says which robot carries the leg of an order. The order remembers it, and nothing is published.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "LegAssigned"
+      },
+      "policy": "Whenever the fleet gives a leg to a robot, note which robot has it",
+      "updates": [
+        "Which robot has each leg"
+      ],
+      "command": {
+        "name": "OnLegAssigned",
+        "via": "policy"
+      },
+      "aggregate": "Order",
+      "evidence": [
+        "internal/application/usecases/amr_facts.go",
+        "internal/domain/transportorder/legs.go"
+      ]
+    },
+    {
+      "title": "A robot picks up the container",
+      "story": "The container is now on the robot. A pickup from a rack output port is confirmed to the rack controller so the port frees up; a pickup from a station frees its slot and lets the next waiting order in.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "ContainerPickedUp"
+      },
+      "policy": "Whenever a robot picks up a container, track it on the robot and free the place it left",
+      "updates": [
+        "Where each container is",
+        "Station queues"
+      ],
+      "command": {
+        "name": "OnContainerPickedUp",
+        "via": "policy"
+      },
+      "aggregate": "Order",
+      "evidence": [
+        "internal/application/usecases/amr_facts.go",
+        "internal/domain/stationqueue/queue.go"
+      ]
+    },
+    {
+      "title": "A robot delivers the container",
+      "story": "The container is at the end of the leg. The next leg starts, or the transport is complete. At a pick station the arrival is announced first, with the container's place in the queue, then the completion.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "LegCompleted"
+      },
+      "policy": "Whenever a robot drops a container, start the next leg or complete the transport",
+      "updates": [
+        "Where each container is"
+      ],
+      "command": {
+        "name": "OnLegCompleted",
+        "via": "policy"
+      },
+      "aggregate": "Order",
+      "events": [
+        "ContainerArrivedAtStation",
+        "TransportCompleted"
+      ],
+      "evidence": [
+        "internal/application/usecases/amr_facts.go",
+        "internal/application/usecases/flow.go",
+        "internal/domain/transportorder/order.go"
+      ]
+    },
+    {
+      "title": "A robot cannot finish its leg",
+      "story": "Robot trouble such as a block, a fault or an offline robot is retried a few times. A failed pick or drop, or a container still on the robot, puts the container on hold; anything else ends the transport.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "LegFailed"
+      },
+      "policy": "Whenever a robot leg fails, retry it, hold the container, or end the transport",
+      "command": {
+        "name": "OnLegFailed",
+        "via": "policy"
+      },
+      "aggregate": "Order",
+      "events": [
+        "TransportFailed",
+        "ContainerSentToClarification"
+      ],
+      "evidence": [
+        "internal/application/usecases/amr_facts.go",
+        "internal/application/usecases/flow.go"
+      ]
+    },
+    {
+      "title": "Keep the fleet's capacity in view",
+      "story": "The fleet's robots and open legs are copied into this context's own capacity view and published when a published number moved. A fleet with no robot online makes new requests for it refuse.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "FleetCapacityChanged"
+      },
+      "policy": "Whenever the fleet's capacity changes, refresh its snapshot and publish it if a number moved",
+      "updates": [
+        "Subsystem capacity"
+      ],
+      "command": {
+        "name": "OnFleetCapacityChanged",
+        "via": "policy"
+      },
+      "aggregate": "Snapshot",
+      "events": [
+        "SubsystemCapacityChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/amr_facts.go",
+        "internal/domain/capacity/capacity.go"
+      ]
+    },
+    {
+      "title": "Cancel a transport",
+      "story": "Between steps an order is cancelled at once; a step sent to a machine but not yet picked up asks that machine to stop. With the container on a robot or at a rack output port, the transport cannot be cancelled.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Warehouse execution system"
+      },
+      "command": {
+        "name": "CancelTransport",
+        "operationId": "cancelTransport"
+      },
+      "aggregate": "Order",
+      "events": [
+        "TransportFailed"
+      ],
+      "evidence": [
+        "internal/application/usecases/requests.go",
+        "internal/domain/transportorder/order.go"
+      ]
+    },
+    {
+      "title": "Give up on a stalled transport",
+      "story": "A step its machine accepted but that shows no progress for too long fails the transport as timed out, and the machine is asked to drop the step. A container left on a robot goes on hold.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Stall check"
+      },
+      "policy": "Whenever a step shows no progress for too long, fail the transport and ask the machine to drop it",
+      "command": {
+        "name": "Tick",
+        "via": "timer"
+      },
+      "aggregate": "Order",
+      "events": [
+        "TransportFailed",
+        "ContainerSentToClarification"
+      ],
+      "evidence": [
+        "internal/application/usecases/tick.go",
+        "internal/application/usecases/flow.go"
+      ]
+    },
+    {
+      "title": "Let an agent look, not touch",
+      "story": "A read-only agent surface shows where a transport stands, where a container is, what waits at a station and how each machine is doing. Nothing can be moved from it.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operations agent"
+      },
+      "reads": [
+        "Transports",
+        "Container tracks",
+        "Station queues"
+      ],
+      "command": {
+        "name": "get_transport",
+        "via": "mcp"
+      },
+      "evidence": [
+        "internal/adapters/inbound/mcp/tools.go",
+        "docs/adr/0007-observability-and-the-read-only-agentic-surfaces.md"
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "text": "A container stored before the topic's retention window and never moved since is unknown here until an operator re-registers it with a put-away.",
+      "evidence": "docs/adr/0001-material-flow-control-bounded-context.md"
+    },
+    {
+      "text": "Nothing reads the seven published facts yet: the warehouse execution system pins them in contract tests only, so nobody starts a pick on ContainerArrivedAtStation.",
+      "evidence": "docs/adr/0003-cloudevents-outbox-and-the-seven-facts.md"
+    },
+    {
+      "text": "After a restart the service takes no request until the backlog of subsystem facts is replayed, so the pod is not ready for as long as that replay takes.",
+      "evidence": "docs/adr/0004-consuming-the-subsystem-facts.md"
+    },
+    {
+      "text": "A store refused for an equipment fault is re-planned through another input once; a second failure ends the transport.",
+      "evidence": "internal/application/usecases/asrs_facts.go"
+    }
+  ],
+  "opportunities": [
+    {
+      "text": "A later facility-layout attribute for station buffers would reach this context through a translation layer that fills the same field.",
+      "evidence": "docs/adr/0001-material-flow-control-bounded-context.md"
+    }
+  ]
+}

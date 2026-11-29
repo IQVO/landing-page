@@ -503,12 +503,14 @@
     {
       "id": "pick",
       "title": "Pick, pack and ship",
-      "plain": "Tasks appear, associates claim them, units are picked and packed, a load is built and closed, and the shipment leaves the dock. An automated rack takes containers in and hands them back at its ports, one move at a time per aisle.",
+      "plain": "Tasks appear, associates claim them, units are picked and packed, a load is built and closed, and the shipment leaves the dock. An automated rack takes containers in and hands them back at its ports, one move at a time per aisle. A material flow controller plans each container's move across the rack and a fleet of robots, and a fleet controller keeps the robots apart on one shared map.",
       "contexts": [
         "fulfillment-execution",
         "task-interleaving",
         "outbound-shipping",
-        "asrs-control"
+        "asrs-control",
+        "material-flow-control",
+        "amr-fleet-control"
       ],
       "actors": [
         {
@@ -554,6 +556,22 @@
         {
           "ctx": "asrs-control",
           "name": "ContainerPresentedAtPort"
+        },
+        {
+          "ctx": "material-flow-control",
+          "name": "TransportAccepted"
+        },
+        {
+          "ctx": "amr-fleet-control",
+          "name": "LegAssigned"
+        },
+        {
+          "ctx": "amr-fleet-control",
+          "name": "LegCompleted"
+        },
+        {
+          "ctx": "material-flow-control",
+          "name": "TransportCompleted"
         }
       ],
       "pivotal": {
