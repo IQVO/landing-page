@@ -17,6 +17,32 @@ const docsHost = new URL(process.env.DOCS_URL || cfg.docsUrl).host;
 const ghHost = new URL(cfg.githubUrl).host;
 const siteUrl = (process.env.SITE_URL || cfg.siteUrl || '').replace(/\/+$/, '');
 const siteHost = siteUrl ? new URL(siteUrl).host : null;
+// The only URLs `--online` ever requests: literals, one per external link the landing page (src/index.html)
+// carries, in the form that is fetched (origin + path + query, no fragment). A link found in the built page
+// that is not in this list is a failure, like a link to a host the page may not link to: what the page says
+// never chooses where a request goes, this list does. A new external link in src/index.html therefore means a
+// new line here (the check names every link it misses).
+const PROBE_URLS = Object.freeze([
+  'https://github.com/IQVO',
+  'https://github.com/IQVO/ecosystem',
+  'https://github.com/IQVO/warehouse-docs',
+  'https://github.com/IQVO/warehouse-harness-template',
+  'https://github.com/IQVO/warehouse-infra',
+  'https://github.com/IQVO/warehouse-ops-agent',
+  'https://iqvo.github.io/warehouse-docs/',
+  'https://iqvo.github.io/warehouse-docs/api-reference',
+  'https://iqvo.github.io/warehouse-docs/architecture/a2a-agents',
+  'https://iqvo.github.io/warehouse-docs/contexts',
+  'https://iqvo.github.io/warehouse-docs/fleet-health/ecosystem-gaps',
+  'https://iqvo.github.io/warehouse-docs/fleet-operations/alert-catalogue',
+  'https://iqvo.github.io/warehouse-docs/network',
+  'https://iqvo.github.io/warehouse-docs/overview',
+  'https://iqvo.github.io/warehouse-docs/storefront',
+  'https://iqvo.github.io/warehouse-docs/strategic-design',
+  'https://iqvo.github.io/warehouse-docs/strategic-design/context-map',
+  'https://iqvo.github.io/warehouse-docs/strategic-design/event-standard-cloudevents',
+  'https://iqvo.github.io/warehouse-docs/wcs',
+]);
 
 const eng = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'engineering.json'), 'utf8'));
 const arch = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'architecture.json'), 'utf8'));
@@ -127,11 +153,15 @@ for (const page of ['index.html', '404.html', ...engPages, ...archPages, ...ccPa
     const allowedHosts = new Set([docsHost, ghHost]);
     externals.forEach((x) => { if (new URL(x).host === siteHost) externals.delete(x); }); // own origin is not live until deployed
     for (const u of externals) {
-      // Only ever probe https URLs on the two hosts this page is allowed to link to.
+      // Only ever probe https URLs on the two hosts this page is allowed to link to, and only the ones named
+      // in PROBE_URLS. The link read from the page is compared against that list; the request target is the
+      // list's literal, never a string taken from the built HTML.
       const target = new URL(u);
       if (target.protocol !== 'https:' || !allowedHosts.has(target.host)) { fail(`online: refusing to probe ${target.host}`); continue; }
+      const probe = PROBE_URLS.find((p) => p === `${target.origin}${target.pathname}${target.search}`);
+      if (!probe) { fail(`online: refusing to probe ${u}: not in PROBE_URLS (scripts/check.mjs)`); continue; }
       try {
-        const r = await fetch(`${target.origin}${target.pathname}${target.search}`, { method: 'HEAD', redirect: 'follow' });
+        const r = await fetch(probe, { method: 'HEAD', redirect: 'follow' });
         if (!r.ok) fail(`online: ${u} -> ${r.status}`);
       } catch (e) { fail(`online: ${u} -> ${e.message}`); }
     }
