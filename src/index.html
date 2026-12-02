@@ -530,7 +530,7 @@
       <li class="strength reveal">
         <h3><span class="strength__n mono">A</span>Boundaries you can see</h3>
         <div>
-          <p>{{contexts}} bounded contexts in four domains &mdash; WMS ({{wms}}), WES ({{wes}}), Retail Network ({{retail}}) and Digital Storefront ({{storefront}}) &mdash; each classified Core, Supporting or Generic. Two contexts are barred from calling a sibling at all: they live on events and local copies. Beneath the WES, a warehouse-control tier has begun: <b>asrs-control</b>, the first WCS context, schedules an automated storage rack over MQTT telegrams against a simulated PLC &mdash; two more equipment controllers are designed, not built.</p>
+          <p>{{contexts}} bounded contexts in four domains &mdash; WMS ({{wms}}), WES ({{wes}}), Retail Network ({{retail}}) and Digital Storefront ({{storefront}}) &mdash; each classified Core, Supporting or Generic. Two contexts are barred from calling a sibling at all: they live on events and local copies. Beneath the WES sits a warehouse-control tier of three built contexts, and the equipment beneath it is simulated: <b>material-flow-control</b> is the one door from the WES to the automation, <b>asrs-control</b> schedules an automated storage rack over MQTT telegrams, and <b>amr-fleet-control</b> drives a VDA 5050 robot fleet.</p>
           <p class="proof mono"><a href="{{docs}}/strategic-design/context-map" rel="noopener">context map</a> · process-path-management · labor-performance</p>
         </div>
       </li>
