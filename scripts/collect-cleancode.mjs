@@ -20,7 +20,7 @@
 // fleet gate already exists (make fmt-check, golangci-lint, lefthook), the target IS the
 // fleet's own rule. Thresholds were written once from those sources, not fitted to the data.
 
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,6 +36,13 @@ const git = (repo, ...args) => execFileSync('git', ['-C', path.join(ROOT, repo),
   encoding: 'utf8', maxBuffer: 1024 * 1024 * 512, stdio: ['ignore', 'pipe', 'ignore'],
 });
 const gitOk = (repo, ...args) => { try { return git(repo, ...args); } catch { return null; } };
+// `git archive <ref>` as raw tar bytes: the ref and the paths are argv, never a shell command line
+const gitArchive = (repo, ref) => execFileSync('git', ['-C', path.join(ROOT, repo), 'archive', '--format=tar', ref], {
+  maxBuffer: 1024 * 1024 * 512, stdio: ['ignore', 'pipe', 'inherit'],
+});
+// the branch name is data (data/engineering.json): it may only ever name a remote-tracking ref, never an option
+// or a shell word
+const REF_RE = /^origin\/[A-Za-z0-9._/-]+$/;
 
 // ---------------------------------------------------------------- the ten checks
 const CC = {
@@ -122,6 +129,7 @@ const repos = {};
 const missing = [];
 for (const [name, e] of Object.entries(eng.repos)) {
   const ref = `origin/${e.defaultBranch}`;
+  if (!REF_RE.test(ref)) throw new Error(`${name}: defaultBranch ${JSON.stringify(e.defaultBranch)} is not a plain branch name (expected origin/<branch>)`);
   const tree = (gitOk(name, 'ls-tree', '-r', '--name-only', ref) || '').split('\n').filter(Boolean);
   if (!tree.length) {
     // a missing clone or a stale fetch must never degrade to "n/a everything": fail the run
@@ -140,7 +148,8 @@ for (const [name, e] of Object.entries(eng.repos)) {
   if (go) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), `tree-${name.replace(/\//g, '-')}-`));
     try {
-      execSync(`git -C ${JSON.stringify(path.join(ROOT, name))} archive ${ref} | tar -x -C ${JSON.stringify(dir)}`, { stdio: ['ignore', 'ignore', 'inherit'] });
+      // no shell: git's tar bytes are piped into tar by us (execFileSync, argv only), not by a `sh -c` string
+      execFileSync('tar', ['-x', '-C', dir], { input: gitArchive(name, ref), stdio: ['pipe', 'ignore', 'inherit'] });
       scan = JSON.parse(execFileSync(SCAN_BIN, [dir], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 64 }));
     } catch (err) {
       console.error(`  ${name}: scan failed: ${err.message?.slice(0, 100)}`);
