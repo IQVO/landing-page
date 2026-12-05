@@ -132,6 +132,30 @@
       ]
     },
     {
+      "title": "Declare who may work in a zone",
+      "story": "An operator says whether a zone is for people, for robots only, or shared. A zone starts as pedestrian. Declaring the mode it already has writes and publishes nothing; a retired zone refuses.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "reads": [
+        "Zone (must exist and be active)"
+      ],
+      "command": {
+        "name": "DeclareZoneTrafficMode",
+        "operationId": "declareZoneTrafficMode"
+      },
+      "aggregate": "Zone",
+      "events": [
+        "ZoneTrafficModeDeclared"
+      ],
+      "evidence": [
+        "internal/application/usecases/declare_zone_traffic_mode.go",
+        "internal/domain/shared/zone_traffic_mode_events.go",
+        "docs/docs/adr/0049-zone-traffic-mode.md"
+      ]
+    },
+    {
       "title": "Add an aisle to a zone",
       "story": "An operator adds a corridor to an active zone, with its place in the walking order and whether it is one-way or two-way.",
       "trigger": {
@@ -505,6 +529,10 @@
     {
       "text": "Aisle lines, cross-aisles and fixed structures are published but nobody consumes them yet.",
       "evidence": "docs/docs/ddd/domain-events.md"
+    },
+    {
+      "text": "Nothing reads ZoneTrafficModeDeclared yet: the fleet controller's map is a file, so a robot-only zone is declared here but enforced nowhere.",
+      "evidence": "docs/docs/adr/0049-zone-traffic-mode.md"
     }
   ],
   "opportunities": [

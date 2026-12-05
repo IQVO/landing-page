@@ -1,6 +1,6 @@
 {
   "context": "amr-fleet-control",
-  "oneLine": "Drives the robot fleet: gives each transport leg to the nearest free robot, keeps robots apart on a shared map, and publishes seven facts about what happened.",
+  "oneLine": "Drives the robot fleet: gives each transport leg to the nearest free robot, keeps robots apart on a shared map, closes areas to traffic, and publishes eleven facts.",
   "pivotal": [
     "LegAssigned",
     "ContainerPickedUp",
@@ -286,6 +286,115 @@
       ]
     },
     {
+      "title": "Close an area to traffic",
+      "story": "An operator asks for an area to be closed. The request is recorded and the area starts clearing: no new leg is sent into it and parked robots are moved out. Nothing is published yet.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "reads": [
+        "Areas of the map",
+        "Robots inside the area"
+      ],
+      "command": {
+        "name": "RequestClosure",
+        "operationId": "requestAreaClosure"
+      },
+      "aggregate": "AreaClosure",
+      "evidence": [
+        "internal/application/usecases/closures.go",
+        "internal/domain/closure/closure.go",
+        "docs/adr/0008-area-closures.md"
+      ]
+    },
+    {
+      "title": "Say the area is clear",
+      "story": "Once no robot holds or stands in a clearing area, it is closed and the fact is published. This is not a safety function: it means the fleet controller holds no reservation there and sends no robot there.",
+      "trigger": {
+        "kind": "timer",
+        "name": "One-second tick"
+      },
+      "policy": "Whenever a clearing area has no robot inside, close it",
+      "command": {
+        "name": "Tick",
+        "via": "timer"
+      },
+      "aggregate": "AreaClosure",
+      "events": [
+        "TrafficAreaClosed"
+      ],
+      "evidence": [
+        "internal/application/usecases/tick.go",
+        "internal/domain/closure/events.go",
+        "docs/adr/0008-area-closures.md"
+      ]
+    },
+    {
+      "title": "A robot is back in a closed area",
+      "story": "A robot pushed by hand, or a stale report, puts a robot inside a closed area. The closure goes back to clearing and the fact names the robots, so whoever was told it is clear learns that it is not.",
+      "trigger": {
+        "kind": "timer",
+        "name": "One-second tick"
+      },
+      "policy": "Whenever a closed area has a robot inside again, reopen the clearing and name the robots",
+      "command": {
+        "name": "Tick",
+        "via": "timer"
+      },
+      "aggregate": "AreaClosure",
+      "events": [
+        "TrafficAreaClosureReverted"
+      ],
+      "evidence": [
+        "internal/application/usecases/tick.go",
+        "internal/domain/closure/events.go",
+        "docs/adr/0008-area-closures.md"
+      ]
+    },
+    {
+      "title": "An area will not clear",
+      "story": "A clearing area that stays occupied past its timeout, 60 seconds by default, publishes one stall per clearing period, naming the robots inside. A held or stopped robot cannot leave; the fact makes that visible and nothing solves it.",
+      "trigger": {
+        "kind": "timer",
+        "name": "One-second tick"
+      },
+      "policy": "Whenever a clearing area stays occupied past the timeout, report it once with the robots inside",
+      "command": {
+        "name": "Tick",
+        "via": "timer"
+      },
+      "aggregate": "AreaClosure",
+      "events": [
+        "TrafficAreaClearanceStalled"
+      ],
+      "evidence": [
+        "internal/application/usecases/tick.go",
+        "internal/domain/closure/events.go",
+        "docs/adr/0008-area-closures.md"
+      ]
+    },
+    {
+      "title": "Reopen a closed area",
+      "story": "An operator reopens a clearing or closed area. Queued legs and parked robots move at once, and the reopening is published before the leg facts it unlocks. Reopening an open area changes nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "command": {
+        "name": "ReopenClosure",
+        "operationId": "reopenAreaClosure"
+      },
+      "aggregate": "AreaClosure",
+      "events": [
+        "TrafficAreaReopened"
+      ],
+      "evidence": [
+        "internal/application/usecases/closures.go",
+        "internal/domain/closure/closure.go",
+        "docs/adr/0008-area-closures.md"
+      ]
+    },
+    {
       "title": "Publish what the fleet can do",
       "story": "Every change of robots, queued legs or active legs renews the fleet's numbers. The new capacity is published only when a number actually moved.",
       "trigger": {
@@ -336,7 +445,7 @@
   ],
   "hotspots": [
     {
-      "text": "Nothing reads RobotStateChanged or DeadlockDetected yet: the exception manager is named as the reader of deadlocks, but it consumes none of this fleet's facts.",
+      "text": "Nothing reads robot states, deadlocks or the four area-closure facts yet; the exception manager is named as the deadlock reader but consumes none of this fleet's facts.",
       "evidence": "docs/adr/0003-cloudevents-outbox-and-the-seven-facts.md"
     },
     {
@@ -350,6 +459,10 @@
     {
       "text": "Robots are discovered, not registered: any robot on the broker's topics joins the fleet.",
       "evidence": "docs/adr/0002-vda5050-v3-conformance-map-and-traffic-control.md"
+    },
+    {
+      "text": "A closing area is drained, not forced: a robot already holding an edge into it may finish crossing, and a robot charging inside leaves only when its charge ends.",
+      "evidence": "docs/adr/0008-area-closures.md"
     }
   ],
   "opportunities": [
