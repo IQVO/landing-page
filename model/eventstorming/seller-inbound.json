@@ -1,6 +1,6 @@
 {
   "context": "seller-inbound",
-  "oneLine": "Lets a seller plan, pack, label and ship stock to a network node, checks what actually arrives, and advises where to send more.",
+  "oneLine": "Lets a seller plan, pack, label and ship stock to a network node, checks what arrives, and advises where to send more and what a fast node should hold.",
   "pivotal": [
     "InboundPlanConfirmed",
     "InboundShipmentLabelled",
@@ -317,6 +317,128 @@
       ]
     },
     {
+      "title": "Say when demand will swing",
+      "story": "A planner records a holiday or deal event: its dates, region and how much it lifts demand. Entries are retired, never deleted, and the forecast reads them. Nothing is published.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Network planner"
+      },
+      "command": {
+        "name": "CreateDemandCalendarEntry",
+        "operationId": "createDemandCalendarEntry"
+      },
+      "aggregate": "Entry",
+      "evidence": [
+        "internal/application/usecases/calendar.go",
+        "internal/domain/demandcalendar/entry.go",
+        "docs/adr/0019-demand-forecast-and-the-event-calendar.md"
+      ]
+    },
+    {
+      "title": "Forecast the weeks ahead, then score them",
+      "story": "Once a day, only when switched on, a forecast is written for the next 13 weeks. Each complete week that was forecast is then scored against what was released, and the score is published for the reports.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Daily pass"
+      },
+      "policy": "Whenever a forecast week has completed, score it against the units released and publish the score",
+      "reads": [
+        "Regional demand",
+        "Demand calendar"
+      ],
+      "command": {
+        "name": "ScoreForecasts",
+        "via": "timer"
+      },
+      "aggregate": "ScoreRow",
+      "events": [
+        "DemandForecastScored"
+      ],
+      "evidence": [
+        "internal/application/usecases/forecast.go",
+        "internal/domain/forecast/rows.go",
+        "docs/adr/0019-demand-forecast-and-the-event-calendar.md"
+      ]
+    },
+    {
+      "title": "Advise what a fast node should hold",
+      "story": "A planner asks which items fill the small fast slice of a node. Items are picked by demand per cubic decimetre, and an item that completes whole orders there counts for more. The advice moves nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Network planner"
+      },
+      "reads": [
+        "Regional demand",
+        "Item volumes",
+        "Orders released together"
+      ],
+      "command": {
+        "name": "ComputeFastAssortmentPlan",
+        "operationId": "computeFastAssortmentPlan"
+      },
+      "aggregate": "Plan",
+      "events": [
+        "FastAssortmentSuggested"
+      ],
+      "evidence": [
+        "internal/application/usecases/fastassortment.go",
+        "internal/domain/fastassortment/plan.go",
+        "docs/adr/0020-fast-node-assortment-advisory.md"
+      ]
+    },
+    {
+      "title": "Choose where the plan ships",
+      "story": "Before confirming, a seller sees up to three options for a draft plan, ranked by how well they match forecast demand. Choosing another one re-homes the draft and its capacity reservation; it does not confirm the plan.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Seller"
+      },
+      "reads": [
+        "Placement options",
+        "Node capacity"
+      ],
+      "command": {
+        "name": "ConfirmInboundPlanPlacement",
+        "operationId": "confirmInboundPlanPlacement"
+      },
+      "aggregate": "Plan",
+      "events": [
+        "InboundPlacementConfirmed"
+      ],
+      "evidence": [
+        "internal/application/usecases/placement_choice.go",
+        "internal/domain/inboundplan/choose_placement.go",
+        "docs/adr/0023-placement-options-on-an-inbound-plan.md"
+      ]
+    },
+    {
+      "title": "Warn when a seller's stock runs low",
+      "story": "Once a day, only when switched on, each seller's stock at the nodes is set against its demand, looking back and forward. When an item falls under 28 days of cover, or recovers, the change is published.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Daily pass"
+      },
+      "policy": "Whenever an item's days of cover cross the threshold either way, publish the change",
+      "reads": [
+        "Seller stock at nodes",
+        "Seller demand",
+        "Forecast"
+      ],
+      "command": {
+        "name": "AssessCover",
+        "via": "timer"
+      },
+      "aggregate": "State",
+      "events": [
+        "SellerItemCoverChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/cover.go",
+        "internal/domain/cover/cover.go",
+        "docs/adr/0021-capacity-outlook-and-days-of-supply.md"
+      ]
+    },
+    {
       "title": "Keep the list of nodes that can receive",
       "story": "node-topology announces nodes, their inbound limits and their status. This context keeps a copy, so it never asks live. A node it has not seen as active cannot receive.",
       "trigger": {
@@ -383,8 +505,8 @@
       ]
     },
     {
-      "title": "Keep the regional demand (not switched on)",
-      "story": "order-sourcing says where order lines were sent. The advice sums them per region. The code exists, but the running service does not start this consumer, so the demand copy stays empty.",
+      "title": "Keep the regional demand",
+      "story": "order-sourcing says where order lines were sent. The advice sums them per region, and each line keeps its order and its owner for the fast-assortment and days-of-cover advice.",
       "trigger": {
         "kind": "external",
         "system": "order-sourcing",
@@ -402,14 +524,14 @@
         "internal/application/usecases/consumers.go",
         "internal/adapters/inbound/kafka/consumers.go",
         "internal/domain/network/demand.go",
-        "docs/docs/ecosystem/integration.md"
+        "docs/adr/0016-start-the-order-sourcing-consumer.md"
       ]
     }
   ],
   "hotspots": [
     {
-      "text": "The demand half of the placement advice is never filled: the order-sourcing consumer exists but is not started, so advice comes out empty.",
-      "evidence": "docs/docs/ecosystem/integration.md"
+      "text": "The forecast, fast-assortment, days-of-cover and placement-option features are off by default; until switched on, their routes answer empty, 409 or 404.",
+      "evidence": "docs/adr/0020-fast-node-assortment-advisory.md"
     },
     {
       "text": "A shipped shipment that is never received has no timeout. It stays shipped until a receipt arrives.",
@@ -424,14 +546,18 @@
       "evidence": "docs/docs/ddd/domain-events.md"
     },
     {
-      "text": "Accepting placement advice drives nothing downstream. The seller ships by hand through the normal plan flow.",
+      "text": "Accepting placement advice drives nothing downstream; only choosing an option re-homes a draft inbound plan.",
       "evidence": "docs/adr/0012-the-placement-advisory.md"
+    },
+    {
+      "text": "Nothing reads FastAssortmentSuggested, and node-topology declares no fast-slice volume yet, so a per-node setting stands in for it.",
+      "evidence": "docs/adr/0020-fast-node-assortment-advisory.md"
     }
   ],
   "opportunities": [
     {
-      "text": "Placement optimisation can follow in a later decision, once the advice has consumers.",
-      "evidence": "docs/adr/0012-the-placement-advisory.md"
+      "text": "Read a fast node's volume from node-topology once its profile declares one, instead of a per-node setting.",
+      "evidence": "docs/adr/0020-fast-node-assortment-advisory.md"
     },
     {
       "text": "A minimum number of receipts before a seller's tier counts, if a machine ever reads the tier.",
