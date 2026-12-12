@@ -32,7 +32,6 @@ harness-template: v4
 | `trivy-scan` | ci.yml | image build + Trivy (SARIF upload) | PR into main | yes |
 | CodeQL | `.github/workflows/codeql.yml` | JavaScript analysis | PR, push, weekly | yes |
 | Scorecard | `.github/workflows/scorecard.yml` | supply-chain hygiene | push to develop, weekly | no |
-| AI review | `.github/workflows/ai-review.yml` | needs `ANTHROPIC_API_KEY`; path filter `internal/domain`, `apis`, `charts`, none of which exist here, so it does not fire | PR into develop | no (advisory) |
 | Online link check | `make check-online` | the gate plus a HEAD on every external link | by hand | no |
 
 `docker-publish` and `release` run only on push to main (GHCR publish); they are delivery, not sensors.

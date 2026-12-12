@@ -376,6 +376,152 @@
         "internal/adapters/inbound/mcp/tools.go",
         "docs/adr/0007-observability-and-the-read-only-agentic-surfaces.md"
       ]
+    },
+    {
+      "title": "Keep automation out of an area",
+      "story": "A supervisor asks to keep robots out of an automation area so a person can enter. New transport requests to or from that area are refused, work not yet handed to a machine is held, and a leg not yet picked up is asked to cancel.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Supervisor"
+      },
+      "command": {
+        "name": "RequestAreaRestriction",
+        "operationId": "requestAreaRestriction"
+      },
+      "aggregate": "AreaRestriction",
+      "events": [
+        "AreaRestricted"
+      ],
+      "reads": [
+        "Open area restrictions"
+      ],
+      "evidence": [
+        "internal/application/usecases/restrictions.go",
+        "docs/adr/0009-area-restrictions.md"
+      ]
+    },
+    {
+      "title": "Ask the fleet to close and reopen the area",
+      "story": "The close and the reopen go to the fleet controller from the tick, one closure per episode under a stable key, so a crash between decision and call loses nothing and a retry cannot close twice.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Restriction tick"
+      },
+      "command": {
+        "name": "Tick",
+        "via": "timer"
+      },
+      "aggregate": "AreaRestriction",
+      "evidence": [
+        "internal/application/usecases/restrictions_tick.go",
+        "docs/adr/0009-area-restrictions.md"
+      ],
+      "policy": "Whenever a restriction needs a close or a reopen, send it to the fleet controller under its stable key"
+    },
+    {
+      "title": "The fleet says the area is clear",
+      "story": "The fleet controller reports the area closed: it holds no reservation there and sends no robot. The restriction is cleared for entry. This is not a safety function; a person is protected by the robot's own scanner and stop circuit.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "TrafficAreaClosed"
+      },
+      "policy": "Whenever the fleet reports the area closed, mark the restriction cleared and say so",
+      "command": {
+        "name": "OnTrafficAreaClosed",
+        "via": "policy"
+      },
+      "aggregate": "AreaRestriction",
+      "events": [
+        "AreaClearedForEntry"
+      ],
+      "evidence": [
+        "internal/application/usecases/area_facts.go",
+        "docs/adr/0009-area-restrictions.md"
+      ]
+    },
+    {
+      "title": "A robot is back in a cleared area",
+      "story": "The bound area is no longer closed. Anyone told it was clear must be told it no longer is, and a new close is sent under a new episode.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "TrafficAreaClosureReverted"
+      },
+      "policy": "Whenever a cleared area stops being closed, revoke the entry and start a new close episode",
+      "command": {
+        "name": "OnTrafficAreaClosureReverted",
+        "via": "policy"
+      },
+      "aggregate": "AreaRestriction",
+      "events": [
+        "AreaEntryRevoked"
+      ],
+      "evidence": [
+        "internal/application/usecases/area_facts.go",
+        "docs/adr/0009-area-restrictions.md"
+      ]
+    },
+    {
+      "title": "The fleet cannot clear the area",
+      "story": "The fleet controller did not report the area closed in time. Software does not solve this: a person lifts the restriction and asks again once the cause is fixed.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "TrafficAreaClearanceStalled"
+      },
+      "policy": "Whenever the fleet reports a stalled clearance, publish the stall and wait for a person",
+      "command": {
+        "name": "OnTrafficAreaClearanceStalled",
+        "via": "policy"
+      },
+      "aggregate": "AreaRestriction",
+      "events": [
+        "AreaRestrictionStalled"
+      ],
+      "evidence": [
+        "internal/application/usecases/area_facts.go",
+        "docs/adr/0009-area-restrictions.md"
+      ]
+    },
+    {
+      "title": "The fleet reopens the area",
+      "story": "The fleet controller confirms the area is open to robots again. The restriction is lifted, held legs resume.",
+      "trigger": {
+        "kind": "external",
+        "system": "amr-fleet-control",
+        "event": "TrafficAreaReopened"
+      },
+      "policy": "Whenever the fleet reports the area reopened, finish the restriction and let held legs resume",
+      "command": {
+        "name": "OnTrafficAreaReopened",
+        "via": "policy"
+      },
+      "aggregate": "AreaRestriction",
+      "events": [
+        "AreaRestrictionLifted"
+      ],
+      "evidence": [
+        "internal/application/usecases/area_facts.go",
+        "docs/adr/0009-area-restrictions.md"
+      ]
+    },
+    {
+      "title": "Ask to lift a restriction",
+      "story": "The supervisor says the person is out. The lift command publishes nothing itself: the restriction is lifted only when the fleet controller confirms the reopening.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Supervisor"
+      },
+      "command": {
+        "name": "LiftAreaRestriction",
+        "operationId": "liftAreaRestriction"
+      },
+      "aggregate": "AreaRestriction",
+      "evidence": [
+        "internal/application/usecases/restrictions.go",
+        "docs/adr/0009-area-restrictions.md"
+      ]
     }
   ],
   "hotspots": [
@@ -394,6 +540,10 @@
     {
       "text": "A store refused for an equipment fault is re-planned through another input once; a second failure ends the transport.",
       "evidence": "internal/application/usecases/asrs_facts.go"
+    },
+    {
+      "text": "A lift the fleet never confirms is not sent twice (stable key): it stalls as LIFT_UNCONFIRMED until the area reopens on the fleet side.",
+      "evidence": "docs/adr/0009-area-restrictions.md"
     }
   ],
   "opportunities": [
