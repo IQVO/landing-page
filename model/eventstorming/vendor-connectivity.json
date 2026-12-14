@@ -122,7 +122,7 @@
     },
     {
       "title": "Settle the vendor's queued writes",
-      "story": "A processor runs each queued vendor write once it is due and records the outcome. A successful acknowledgement becomes an accepted or rejected order, a successful shipment confirmation a shipped one.",
+      "story": "A processor runs each queued vendor write once it is due and records the outcome. A successful acknowledgement becomes an accepted or rejected order, a shipment confirmation a shipped one. A cancel request held meanwhile is answered with the outcome.",
       "trigger": {
         "kind": "timer",
         "name": "Submission processor"
@@ -137,7 +137,8 @@
         "SubmissionProcessed",
         "PurchaseOrderAccepted",
         "PurchaseOrderRejected",
-        "VendorShipmentConfirmed"
+        "VendorShipmentConfirmed",
+        "PurchaseOrderCancelRefused"
       ],
       "then": [
         {
@@ -232,6 +233,36 @@
       "evidence": [
         "internal/application/usecases/orders_withdrawn.go",
         "docs/adr/0013-cancel-the-purchase-order-when-a-release-is-withdrawn.md"
+      ]
+    },
+    {
+      "title": "Answer a cancel request",
+      "story": "Order-sourcing asks to cancel a released group. An order still waiting is cancelled. An order the vendor already accepted, or has shipped, stays as it is and the refusal is announced once. While the vendor's answer is processing, the request waits for it.",
+      "trigger": {
+        "kind": "external",
+        "system": "order-sourcing",
+        "event": "FulfillmentCancelRequested"
+      },
+      "policy": "Whenever order-sourcing asks to cancel a release, cancel the order or refuse if accepted",
+      "command": {
+        "name": "AnswerCancelRequest",
+        "via": "policy"
+      },
+      "aggregate": "PurchaseOrder",
+      "events": [
+        "PurchaseOrderCancelled",
+        "PurchaseOrderCancelRefused"
+      ],
+      "then": [
+        {
+          "system": "order-sourcing",
+          "does": "on a refusal locks the group so it is kept; on a cancel completes the cancellation"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/orders_cancel_request.go",
+        "internal/domain/purchaseorder/commands_cancel.go",
+        "docs/adr/0017-answer-a-cancel-request-for-a-released-purchase-order.md"
       ]
     },
     {
@@ -445,8 +476,8 @@
   ],
   "hotspots": [
     {
-      "text": "A cancel that arrives after the vendor answered is refused and only logged: nobody is told, and the vendor may still ship.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A cancel request is answered with a refusal, but a plain group cancel or withdrawn release after the vendor answered is only logged, and the vendor may still ship.",
+      "evidence": "docs/adr/0017-answer-a-cancel-request-for-a-released-purchase-order.md"
     },
     {
       "text": "The vendor's identity is a request field, not authentication. The ownership check only keeps a vendor away from other vendors' nodes inside the cluster.",

@@ -422,6 +422,30 @@
       ]
     },
     {
+      "title": "Stop a container transport that cannot succeed",
+      "story": "When the container robots refuse or fail a move and no retry can help, or the attempts run out, the task stays waiting for its container. One alert fact is sent, once, with the reason and attempts used. Nobody consumes it yet.",
+      "trigger": {
+        "kind": "external",
+        "system": "material-flow-control",
+        "event": "TransportFailed"
+      },
+      "policy": "Whenever a container move fails for good or its attempts are spent, stop retrying and raise the alert",
+      "command": {
+        "name": "ApplyTransportFact",
+        "via": "policy"
+      },
+      "aggregate": "Task",
+      "events": [
+        "TaskTransportExhausted"
+      ],
+      "evidence": [
+        "internal/application/usecases/apply_transport_facts.go",
+        "internal/application/usecases/transport_saga.go",
+        "internal/domain/shared/transport_events.go",
+        "docs/docs/adr/0067-fulfillment-execution-requests-container-transports-from-material-flow-control.md"
+      ]
+    },
+    {
       "title": "Count an item picked (never raised)",
       "story": "The model has a fact for each item picked, with an encoder for the analytics stream. No use case raises it: picking is tracked per task, from claim to completion.",
       "trigger": {
@@ -460,6 +484,10 @@
     {
       "text": "Rebin arrival has no real event source yet, only a manual entry point. The two rebin events never leave the process.",
       "evidence": "docs/docs/adr/0016-rebin-and-order-consolidation.md"
+    },
+    {
+      "text": "A task whose container transport is exhausted stays stuck: no operator exit exists, and exception-management does not consume the alert yet.",
+      "evidence": "docs/docs/adr/0067-fulfillment-execution-requests-container-transports-from-material-flow-control.md"
     }
   ],
   "opportunities": [

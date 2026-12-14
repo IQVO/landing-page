@@ -507,11 +507,67 @@
         "internal/domain/slot/location_slot.go",
         "docs/docs/adr/0005-one-way-decommission.md"
       ]
+    },
+    {
+      "title": "Close a slot for repair, cleaning or inspection",
+      "story": "An operator takes a slot out of service for a while, giving a reason and optionally when it should be back. The slot stays on the map; the stock service refuses new stock into it.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "command": {
+        "name": "TakeLocationOutOfService",
+        "operationId": "takeLocationOutOfService"
+      },
+      "aggregate": "LocationSlot",
+      "events": [
+        "LocationSlotTakenOutOfService"
+      ],
+      "then": [
+        {
+          "system": "inventory-storage",
+          "does": "records the closure and refuses new stock into that bin until it returns"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/location_service_state.go",
+        "internal/domain/slot/location_slot.go",
+        "internal/domain/shared/out_of_service_events.go",
+        "docs/docs/adr/0052-location-out-of-service.md"
+      ]
+    },
+    {
+      "title": "Reopen a slot after its closure",
+      "story": "An operator returns a closed slot to service once the work is done. The closure ends and the slot takes work again. Retiring a closed slot is still allowed and stays one-way.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "command": {
+        "name": "ReturnLocationToService",
+        "operationId": "returnLocationToService"
+      },
+      "aggregate": "LocationSlot",
+      "events": [
+        "LocationSlotReturnedToService"
+      ],
+      "then": [
+        {
+          "system": "inventory-storage",
+          "does": "ends the closure so stock can be put into the bin again"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/location_service_state.go",
+        "internal/domain/slot/location_slot.go",
+        "internal/domain/shared/out_of_service_events.go",
+        "docs/docs/adr/0052-location-out-of-service.md"
+      ]
     }
   ],
   "hotspots": [
     {
-      "text": "Retiring is one-way and nothing can set a structure to 'under maintenance'. A mistaken retirement cannot be undone through the API.",
+      "text": "Retiring is one-way: a mistaken retirement cannot be undone through the API. A temporary closure is a separate step, taking a slot out of service.",
       "evidence": "docs/docs/adr/0005-one-way-decommission.md"
     },
     {
@@ -533,6 +589,10 @@
     {
       "text": "Nothing reads ZoneTrafficModeDeclared yet: the fleet controller's map is a file, so a robot-only zone is declared here but enforced nowhere.",
       "evidence": "docs/docs/adr/0049-zone-traffic-mode.md"
+    },
+    {
+      "text": "The expected return time is only an estimate: nothing reopens a slot by itself and nothing flags an overdue return.",
+      "evidence": "docs/docs/adr/0052-location-out-of-service.md"
     }
   ],
   "opportunities": [

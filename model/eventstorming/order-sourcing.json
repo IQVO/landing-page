@@ -304,14 +304,14 @@
       ]
     },
     {
-      "title": "Cancel a group before it locks",
-      "story": "A cancelled order cancels its groups while they are queued, released or unsourceable. A locked group, or a member of a merged release, refuses the cancellation and the order keeps it.",
+      "title": "Cancel a group, or ask the vendor first",
+      "story": "A cancelled order cancels queued or unsourceable groups at once. A released group at a vendor node stays released while the vendor is asked; a locked group or a merged member refuses.",
       "trigger": {
         "kind": "external",
         "system": "customer-ordering",
         "event": "CustomerOrderCancelled"
       },
-      "policy": "Whenever an order is cancelled, cancel its groups that are not locked and refuse the others",
+      "policy": "Whenever an order is cancelled, cancel its groups, ask the vendor about released ones, and refuse the locked",
       "command": {
         "name": "CancelAssignment",
         "via": "policy"
@@ -319,12 +319,13 @@
       "aggregate": "Assignment",
       "events": [
         "FulfillmentCancelled",
-        "FulfillmentCancelRefused"
+        "FulfillmentCancelRefused",
+        "FulfillmentCancelRequested"
       ],
       "then": [
         {
           "system": "vendor-connectivity",
-          "does": "cancels the purchase order of a released group"
+          "does": "on a cancel request, cancels the purchase order if not yet acknowledged, or refuses once accepted"
         },
         {
           "system": "linehaul-transportation",
@@ -345,7 +346,40 @@
       ],
       "evidence": [
         "internal/application/usecases/cancel_revise.go",
-        "internal/domain/assignment/commands_lifecycle.go"
+        "internal/application/usecases/cancel_handshake.go",
+        "internal/domain/assignment/cancel_request.go",
+        "docs/adr/0023-cancel-request-passed-on-to-the-vendor.md"
+      ]
+    },
+    {
+      "title": "Settle a cancel once the vendor answers",
+      "story": "The vendor answers a pending cancel request. If it cancelled the purchase order the group is cancelled; if it refused, the group is locked and the order keeps it. An answer with no pending request changes nothing.",
+      "trigger": {
+        "kind": "external",
+        "system": "vendor-connectivity",
+        "event": "PurchaseOrderCancelled"
+      },
+      "policy": "Whenever the vendor cancels or refuses a requested cancel, cancel the group or lock it and refuse",
+      "command": {
+        "name": "AnswerCancelRequest",
+        "via": "policy"
+      },
+      "aggregate": "Assignment",
+      "events": [
+        "FulfillmentCancelled",
+        "FulfillmentLocked",
+        "FulfillmentCancelRefused"
+      ],
+      "then": [
+        {
+          "system": "customer-ordering",
+          "does": "confirms the cancellation, or keeps the group when refused"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/cancel_answer.go",
+        "internal/adapters/inbound/kafka/handlers_partner.go",
+        "docs/adr/0024-vendor-cancel-answers-consumed-handshake-on-by-default.md"
       ]
     },
     {
@@ -494,8 +528,8 @@
       "evidence": "docs/docs/ddd/eventstorming.md"
     },
     {
-      "text": "An acceptance that arrives after the group was cancelled is only logged, so the vendor may still ship.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "If the answer timeout cancels a requested cancel first, a later vendor refusal changes nothing here: the vendor ships a group this context cancelled.",
+      "evidence": "docs/adr/0024-vendor-cancel-answers-consumed-handshake-on-by-default.md"
     },
     {
       "text": "A group released at the latest pickup has no slack: after a refusal there may be no later wave, so it becomes unsourceable.",
