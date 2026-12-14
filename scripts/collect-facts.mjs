@@ -64,7 +64,9 @@ for (const [id, c] of Object.entries(CONTEXTS)) {
   }
   contexts.push({
     id,
-    domain: c.subdomain,
+    // The registry gave the WCS its own EventCatalog domain (ecosystem #101), but the landing still presents it as the
+    // warehouse-control tier of the WES group (four map groups, same programs); fold it here, in one place.
+    domain: c.subdomain === 'wcs' ? 'wes' : c.subdomain,
     classification: c.classification,
     purpose: firstSentence(c.purpose),
     publishes: c.topics || [],
