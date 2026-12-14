@@ -153,6 +153,45 @@
       ]
     },
     {
+      "title": "Cancel the departures of a closed lane",
+      "story": "When a lane closes, its future scheduled departures are cancelled. The origin plans pickups on another open lane, and each displaced booking takes the same-cutoff pickup there, or fails.",
+      "trigger": {
+        "kind": "external",
+        "system": "node-topology",
+        "event": "LaneClosed"
+      },
+      "policy": "Whenever a lane closes, cancel its future departures and re-seat their bookings",
+      "updates": [
+        "Lane and node copies"
+      ],
+      "command": {
+        "name": "HandleLaneClosed",
+        "via": "policy"
+      },
+      "aggregate": "Departure",
+      "events": [
+        "DepartureCancelled",
+        "DepartureScheduled",
+        "BookingMoved",
+        "BookingFailed"
+      ],
+      "then": [
+        {
+          "system": "order-sourcing",
+          "does": "marks the pickups as cancelled and follows the moved bookings"
+        },
+        {
+          "system": "delivery-promise",
+          "does": "flags promises whose route used a cancelled pickup as at risk"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/consumers.go",
+        "internal/application/usecases/booking.go",
+        "docs/adr/0018-a-closed-lane-cancels-its-departures.md"
+      ]
+    },
+    {
       "title": "Cancel a departure",
       "story": "A planner cancels a departure that has not left. Every package booked on it moves to the next pickup from the same origin, or the booking is reported as failed.",
       "trigger": {
@@ -215,7 +254,7 @@
     },
     {
       "title": "Book a package when the order locks",
-      "story": "When a group locks on a node, one package is booked on its pickup. If that pickup is full, closed or gone the booking moves to the next pickup, or fails. A merged package books only once.",
+      "story": "When a group locks on a node, one package is booked on its pickup. If that pickup is full, closed or gone the booking moves to the next pickup, or fails and waits for room. A merged package books only once.",
       "trigger": {
         "kind": "external",
         "system": "order-sourcing",
@@ -242,7 +281,7 @@
         },
         {
           "system": "delivery-promise",
-          "does": "flags the promise as at risk and skips the departure that was left"
+          "does": "flags the promise as at risk and skips the departure that was left; a later seat re-judges it"
         }
       ],
       "evidence": [
@@ -250,6 +289,41 @@
         "internal/application/usecases/booking.go",
         "internal/domain/volume/volume.go",
         "docs/adr/0014-consolidated-follower-lock-books-nothing.md"
+      ]
+    },
+    {
+      "title": "Seat a failed booking when room appears",
+      "story": "A failed booking is looked at again whenever pickups are planned or a pickup gains room. The oldest failures go first and each takes the next pickup of its origin with room. The pass stops at the first one that finds none.",
+      "trigger": {
+        "kind": "event",
+        "event": "DepartureCapacityChanged"
+      },
+      "policy": "Whenever a pickup gains room or new pickups are planned, seat the oldest failed bookings",
+      "reads": [
+        "Expected volume"
+      ],
+      "command": {
+        "name": "RetryFailedBooking",
+        "via": "policy"
+      },
+      "aggregate": "ExpectedVolume",
+      "events": [
+        "BookingMoved"
+      ],
+      "then": [
+        {
+          "system": "order-sourcing",
+          "does": "points the locked group at the new pickup"
+        },
+        {
+          "system": "delivery-promise",
+          "does": "re-judges the promise on the new departure"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/booking.go",
+        "internal/application/usecases/departures.go",
+        "docs/adr/0017-retry-failed-booking.md"
       ]
     },
     {
@@ -419,15 +493,7 @@
   ],
   "hotspots": [
     {
-      "text": "A booking that fails leaves the locked group without a seat. Order-sourcing only records it; delivery-promise flags the promise as at risk.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
       "text": "If order-sourcing cancels after the lock, the package stays booked on its departure until the departure leaves.",
-      "evidence": "docs/adr/0002-aggregates-and-invariants.md"
-    },
-    {
-      "text": "A closed lane cancels nothing: departures already planned on it stay until a planner cancels them by hand.",
       "evidence": "docs/adr/0002-aggregates-and-invariants.md"
     },
     {

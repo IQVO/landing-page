@@ -272,10 +272,6 @@
       "systems": [],
       "hotspots": [
         {
-          "ctx": "offer-availability",
-          "index": 1
-        },
-        {
           "ctx": "pricing",
           "index": 1
         }
@@ -413,10 +409,6 @@
         {
           "ctx": "order-sourcing",
           "index": 2
-        },
-        {
-          "ctx": "network-fulfillment",
-          "index": 1
         }
       ],
       "opportunities": [
@@ -484,10 +476,6 @@
       },
       "systems": [],
       "hotspots": [
-        {
-          "ctx": "warehouse-planning",
-          "index": 1
-        },
         {
           "ctx": "wes-work-planning",
           "index": 1
@@ -579,16 +567,7 @@
         "name": "ShipmentConfirmed"
       },
       "systems": [],
-      "hotspots": [
-        {
-          "ctx": "fulfillment-execution",
-          "index": 1
-        },
-        {
-          "ctx": "outbound-shipping",
-          "index": 0
-        }
-      ],
+      "hotspots": [],
       "opportunities": [
         {
           "ctx": "fulfillment-execution",
@@ -653,16 +632,7 @@
         "name": "PackageDelivered"
       },
       "systems": [],
-      "hotspots": [
-        {
-          "ctx": "last-mile-delivery",
-          "index": 0
-        },
-        {
-          "ctx": "linehaul-transportation",
-          "index": 0
-        }
-      ],
+      "hotspots": [],
       "opportunities": [
         {
           "ctx": "delivery-promise",
