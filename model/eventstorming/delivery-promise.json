@@ -342,7 +342,7 @@
     },
     {
       "title": "Spot routes that are running late",
-      "story": "A sweep checks confirmed promises: if a departure on the route is past its expected arrival, the promise is flagged at risk before the customer is let down. The flag is never cleared if the load arrives later.",
+      "story": "A sweep checks confirmed promises: if a departure on the route is past its expected arrival, the promise is flagged at risk before the customer is let down. If the late load arrives after all, the next sweep takes the flag back.",
       "trigger": {
         "kind": "timer",
         "name": "Sweeper"
@@ -369,6 +369,38 @@
       "evidence": [
         "internal/application/usecases/late_risk.go",
         "docs/adr/0021-a-sweep-flags-promises-whose-locked-path-is-running-late.md"
+      ]
+    },
+    {
+      "title": "Clear the late flag when the load catches up",
+      "story": "The same sweep looks at promises flagged as running late. If the route is intact and no longer late, the promise goes back to confirmed on the same terms and the at-risk signal is withdrawn.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Sweeper"
+      },
+      "policy": "Every sweep, confirm again the flagged promises whose route is on time",
+      "reads": [
+        "Departure arrivals",
+        "Measured transit times"
+      ],
+      "command": {
+        "name": "ClearRisk",
+        "via": "timer"
+      },
+      "aggregate": "Promise",
+      "events": [
+        "PromiseRiskCleared"
+      ],
+      "then": [
+        {
+          "system": "customer-ordering",
+          "does": "removes the at-risk reason from the order's tracking view, unless a newer risk was recorded"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/recovery.go",
+        "internal/domain/promise/promise_recovery.go",
+        "docs/adr/0034-a-predicted-late-risk-that-recovers-is-cleared.md"
       ]
     },
     {
@@ -453,10 +485,6 @@
     {
       "text": "An order placed after its hold lapsed leaves a dead promise. The follow-up consumer only logs it and never retries.",
       "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
-      "text": "A promise flagged as running late stays at risk even if the load arrives after all. Only the judgement closes it.",
-      "evidence": "docs/adr/0021-a-sweep-flags-promises-whose-locked-path-is-running-late.md"
     },
     {
       "text": "A lock on a full book keeps the capacity charge on the wrong node and only logs a warning. A metric is a follow-up.",

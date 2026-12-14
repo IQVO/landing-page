@@ -154,6 +154,29 @@
       ]
     },
     {
+      "title": "Flag a shipment that is late arriving",
+      "story": "Every 15 minutes a check looks at shipments still on their way. One with no receipt more than 5 days after it shipped is flagged late, once. It stays shipped and a late receipt still closes it.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Overdue check"
+      },
+      "policy": "Whenever a shipped shipment has had no receipt past its grace period, flag it overdue once",
+      "command": {
+        "name": "FlagOverdueShipments",
+        "via": "timer"
+      },
+      "aggregate": "Shipment",
+      "events": [
+        "InboundShipmentArrivalOverdue"
+      ],
+      "evidence": [
+        "internal/application/usecases/overdue.go",
+        "internal/domain/inboundshipment/shipment.go",
+        "internal/domain/inboundshipment/events.go",
+        "docs/adr/0025-an-overdue-in-transit-shipment-is-flagged.md"
+      ]
+    },
+    {
       "title": "Check what the vendor received",
       "story": "The vendor reports carton by carton what it found. The first answer per carton is final. Missing, unexpected or damaged cartons and short or over counts are recorded, and each compliance code raised is recorded as a violation.",
       "trigger": {
@@ -534,8 +557,8 @@
       "evidence": "docs/adr/0020-fast-node-assortment-advisory.md"
     },
     {
-      "text": "A shipped shipment that is never received has no timeout. It stays shipped until a receipt arrives.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A shipment never received is only flagged overdue after the grace period. It stays shipped, nothing is cancelled, and no context reads the flag yet.",
+      "evidence": "docs/adr/0025-an-overdue-in-transit-shipment-is-flagged.md"
     },
     {
       "text": "Compliance violations are recorded and nothing acts on them. The scorecard is informational and never suspends a seller.",

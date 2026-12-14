@@ -229,6 +229,34 @@
       ]
     },
     {
+      "title": "Hold received stock that receiving flagged",
+      "story": "Receiving flags units as pending a quality check or suspect. Only units still waiting to be stowed move into held stock; any already stowed stay usable and are reported as a shortfall for a person to decide.",
+      "trigger": {
+        "kind": "external",
+        "system": "inbound-receiving",
+        "event": "ReceiptLineHeld"
+      },
+      "policy": "Whenever receiving holds a line, hold the units still staged and report the rest",
+      "updates": [
+        "Staged stock per SKU and owner"
+      ],
+      "command": {
+        "name": "HoldInboundReceiptLine",
+        "via": "policy"
+      },
+      "aggregate": "HeldUnit",
+      "events": [
+        "StockHeld",
+        "StagedHoldShortfall"
+      ],
+      "evidence": [
+        "internal/application/usecases/hold_inbound_receipt_line.go",
+        "internal/adapters/inbound/kafka/inbound_receipt_hold_consumer.go",
+        "internal/domain/stock/held_unit.go",
+        "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
+      ]
+    },
+    {
       "title": "Decide what happens to held stock",
       "story": "Inventory control decides: release it back to the normal flow, return it to the vendor, scrap it, or keep it held for rework. A release books the units as staged stock again.",
       "trigger": {
@@ -247,6 +275,32 @@
       "evidence": [
         "internal/application/usecases/decide_held_disposition.go",
         "internal/domain/stock/held_unit.go"
+      ]
+    },
+    {
+      "title": "Decide what to do with a surplus found by a count",
+      "story": "A cycle count found more stock than recorded. Inventory control approves it, which books the surplus as loose stock in that bin, or rejects it, which books nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Inventory control"
+      },
+      "reads": [
+        "Open count overages"
+      ],
+      "command": {
+        "name": "ReconcileCountOverage",
+        "operationId": "decideCountOverage"
+      },
+      "aggregate": "CountOverage",
+      "events": [
+        "CountOverageReconciled",
+        "CountOverageRejected",
+        "BinStockLevelChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/reconcile_count_overage.go",
+        "internal/domain/stock/count_overage.go",
+        "docs/docs/adr/0057-cycle-count-overage-reconciliation.md"
       ]
     },
     {
@@ -524,12 +578,16 @@
       "evidence": "docs/docs/adr/0035-confirm-pick-from-task-completed.md"
     },
     {
-      "text": "A cycle-count overage is reported but never reconciled. That needs a separate receiving or audit process.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A count that is short on one product and over on another with the same total reports no discrepancy. Shortfalls are only judged for the whole bin.",
+      "evidence": "docs/docs/adr/0057-cycle-count-overage-reconciliation.md"
     },
     {
       "text": "The check that stops two identical reservations is best effort. Two requests arriving at the same moment can both pass.",
       "evidence": "docs/docs/ddd/eventstorming.md"
+    },
+    {
+      "text": "A hold can ask for more units than are still staged. The stowed rest is reported as a shortfall, but nobody consumes it yet; that stock stays usable.",
+      "evidence": "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
     }
   ],
   "opportunities": [

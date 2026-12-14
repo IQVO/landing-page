@@ -163,6 +163,29 @@
       ]
     },
     {
+      "title": "Mark the return as received",
+      "story": "When a parcel opens against an authorized return, that return moves to received, once per return. A return the warehouse does not know locally is skipped and the parcel is still accepted.",
+      "trigger": {
+        "kind": "event",
+        "event": "ReturnReceiptOpened"
+      },
+      "policy": "Whenever a receipt opens with a matched line, mark its authorized return as received",
+      "command": {
+        "name": "MarkReceived",
+        "via": "policy"
+      },
+      "aggregate": "RMA",
+      "events": [
+        "ReturnAuthorizationReceived"
+      ],
+      "evidence": [
+        "internal/application/usecases/rma_lifecycle.go",
+        "internal/domain/returnauthorization/rma.go",
+        "internal/domain/returnauthorization/events.go",
+        "internal/application/usecases/open_return_receipt.go"
+      ]
+    },
+    {
       "title": "Grade a returned line",
       "story": "An inspector grades one received line A, B, C or SCRAP, with reason codes. Each line is graded exactly once, for no more units than were received.",
       "trigger": {
@@ -180,6 +203,29 @@
       "evidence": [
         "internal/application/usecases/inspect_return_line.go",
         "internal/domain/returnreceipt/receipt.go"
+      ]
+    },
+    {
+      "title": "Close the return once graded",
+      "story": "When every matched line of a receipt has been graded, each received return it names is closed. A closed return frees its order line for a new return.",
+      "trigger": {
+        "kind": "event",
+        "event": "ReturnLineInspected"
+      },
+      "policy": "Whenever the last matched line of a receipt is graded, close its received returns",
+      "command": {
+        "name": "Close",
+        "via": "policy"
+      },
+      "aggregate": "RMA",
+      "events": [
+        "ReturnAuthorizationClosed"
+      ],
+      "evidence": [
+        "internal/application/usecases/rma_lifecycle.go",
+        "internal/domain/returnauthorization/rma.go",
+        "internal/domain/returnauthorization/events.go",
+        "internal/application/usecases/inspect_return_line.go"
       ]
     },
     {
@@ -278,8 +324,8 @@
       "evidence": "docs/adr/0003-local-copies-and-consumed-contracts.md"
     },
     {
-      "text": "No use case moves a return authorization past AUTHORIZED. The receipt alone carries the arrival.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A second parcel for the same return moves nothing: the first completed receipt closes it, even after a partial delivery.",
+      "evidence": "docs/adr/0014-rma-received-and-closed-by-the-receipt.md"
     }
   ],
   "opportunities": [

@@ -101,6 +101,30 @@
       ]
     },
     {
+      "title": "Take the door away when its appointment goes",
+      "story": "When a dock appointment is cancelled, or moved to a time outside the load's run, a load that is still only planned loses its door and waits for another appointment. A load already loading keeps its door.",
+      "trigger": {
+        "kind": "external",
+        "system": "dock-scheduling",
+        "event": "DockAppointmentCancelled"
+      },
+      "policy": "Whenever an appointment is cancelled or rescheduled out of the run, then free the planned load's door",
+      "command": {
+        "name": "CancelAppointment",
+        "via": "policy"
+      },
+      "aggregate": "OutboundLoad",
+      "events": [
+        "LoadDoorUnassigned"
+      ],
+      "evidence": [
+        "internal/application/usecases/appointment_changes.go",
+        "internal/domain/outboundload/commands.go",
+        "internal/adapters/inbound/kafka/dock_yard_consumers.go",
+        "docs/adr/0016-planning-a-load-takes-the-door-of-an-earlier-appointment.md"
+      ]
+    },
+    {
       "title": "Start loading when the trailer docks",
       "story": "The yard reports a trailer at a door. If a planned load uses that door, the trailer is attached to it and loading starts.",
       "trigger": {
