@@ -173,6 +173,33 @@
       ]
     },
     {
+      "title": "Take a mismatched position out of use",
+      "story": "When the equipment says the rack and the stored map disagree, the position the mismatch is about is blocked and no longer offered. Its free count drops, and the block is published with the job that found it.",
+      "trigger": {
+        "kind": "external",
+        "system": "AS/RS equipment (PLC)",
+        "outside": true,
+        "event": "JOB_FAILED"
+      },
+      "policy": "Whenever a job fails on a map mismatch, block the position it was about",
+      "updates": [
+        "Blocked rack positions"
+      ],
+      "command": {
+        "name": "BlockMismatch",
+        "via": "policy"
+      },
+      "aggregate": "Map",
+      "events": [
+        "StoragePositionBlocked"
+      ],
+      "evidence": [
+        "internal/application/usecases/mismatch.go",
+        "internal/domain/storagemap/blocked.go",
+        "docs/adr/0007-a-mismatched-position-is-blocked.md"
+      ]
+    },
+    {
       "title": "An aisle unit stops",
       "story": "The equipment reports each aisle unit's state. A unit that changed state is published; a held unit fails every job still waiting in its aisle with an equipment fault and takes no new work until it clears.",
       "trigger": {
@@ -325,6 +352,54 @@
       ]
     },
     {
+      "title": "A container is placed over one never picked up",
+      "story": "A retrieve finishes on an output port whose earlier container was never confirmed as taken. The equipment is the physical truth, so the port now holds the new container and the replaced one is published as displaced.",
+      "trigger": {
+        "kind": "external",
+        "system": "AS/RS equipment (PLC)",
+        "outside": true,
+        "event": "JOB_DONE"
+      },
+      "policy": "Whenever a retrieve ends on a port still holding an unconfirmed container, replace it and publish it",
+      "command": {
+        "name": "HandleUp",
+        "via": "policy"
+      },
+      "aggregate": "Job",
+      "events": [
+        "ContainerDisplacedAtPort"
+      ],
+      "evidence": [
+        "internal/application/usecases/uplink.go",
+        "internal/application/usecases/mismatch.go",
+        "docs/adr/0007-a-mismatched-position-is-blocked.md"
+      ]
+    },
+    {
+      "title": "Release a blocked position",
+      "story": "An operator checks the rack against the map, finds them in agreement and releases the block. The position returns to use, and any retrieve waiting behind it can go.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "reads": [
+        "Blocked rack positions"
+      ],
+      "command": {
+        "name": "ReleasePositionBlock",
+        "operationId": "releasePositionBlock"
+      },
+      "aggregate": "Map",
+      "events": [
+        "StoragePositionUnblocked"
+      ],
+      "evidence": [
+        "internal/application/usecases/mismatch.go",
+        "internal/domain/storagemap/blocked.go",
+        "docs/adr/0007-a-mismatched-position-is-blocked.md"
+      ]
+    },
+    {
       "title": "Publish what the AS/RS can do",
       "story": "Every change renews the whole system's numbers - units available, free places, open jobs - and the new capacity is published for the flow control designed to read it.",
       "trigger": {
@@ -382,11 +457,11 @@
       "evidence": "docs/adr/0002-telegram-conformance-and-aisle-scheduling.md"
     },
     {
-      "text": "When the rack disagrees with the stored map, the job fails as a mismatch but the offending position is not blocked, so the next job can hit it again.",
-      "evidence": "docs/adr/0002-telegram-conformance-and-aisle-scheduling.md"
+      "text": "A position is blocked after a mismatch and stays out of use until an operator releases it; a retrieve behind a blocked front stalls its output port until then.",
+      "evidence": "docs/adr/0007-a-mismatched-position-is-blocked.md"
     },
     {
-      "text": "Only the material flow controller reads the five published facts. Fault cases for equipment faults, and any other reader, are designed, not built.",
+      "text": "Only the material flow controller reads the five older published facts. The displaced and block facts have no reader yet; other readers are designed, not built.",
       "evidence": "docs/adr/0003-cloudevents-envelope-and-type-catalogue.md"
     },
     {
