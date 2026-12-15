@@ -83,7 +83,7 @@
     },
     {
       "title": "Settle an accepted order",
-      "story": "The network confirms or refuses an answer later. On success the order is acknowledged and the held stock is released. On failure the hold is freed and the order is refused.",
+      "story": "The network confirms or refuses an answer later. On success the order is acknowledged and its held stock is released; a release that fails is retried every pass until order-management confirms it. On failure the order is refused.",
       "trigger": {
         "kind": "timer",
         "name": "Settle pass"
@@ -105,7 +105,8 @@
       "evidence": [
         "internal/application/usecases/reconcile_submitted_orders.go",
         "internal/domain/networkorder/network_order.go",
-        "docs/adr/0016-cloudevents-submitted-and-settle-time-acknowledged.md"
+        "docs/adr/0016-cloudevents-submitted-and-settle-time-acknowledged.md",
+        "docs/adr/0039-retry-the-release-of-acknowledged-holds.md"
       ]
     },
     {
@@ -206,13 +207,13 @@
       ]
     },
     {
-      "title": "Report an order past its answer deadline",
-      "story": "A sweep finds orders still unanswered after their deadline and reports each one on every pass. It never changes the order itself.",
+      "title": "Warn about an order near its answer deadline",
+      "story": "A sweep finds orders still unanswered within two hours of their deadline, or past it, and reports each one on every pass as approaching or overdue. It never changes the order itself.",
       "trigger": {
         "kind": "timer",
         "name": "Deadline sweep"
       },
-      "policy": "Every sweep, report each unanswered order that is past its deadline, and leave the order unchanged",
+      "policy": "Every sweep, report each unanswered order near or past its deadline, and leave the order unchanged",
       "reads": [
         "Unanswered orders"
       ],
@@ -227,13 +228,14 @@
       "then": [
         {
           "system": "exception-management",
-          "does": "opens an exception for the order, or adds to the one already open",
+          "does": "opens an exception for the order, or adds to the one open; an overdue one escalates it",
           "outside": false
         }
       ],
       "evidence": [
         "internal/application/usecases/sweep_acknowledgement_deadlines.go",
-        "internal/domain/networkorder/network_order.go"
+        "internal/domain/networkorder/network_order.go",
+        "docs/adr/0040-warn-before-the-acknowledgement-deadline.md"
       ]
     },
     {
@@ -492,14 +494,6 @@
     }
   ],
   "hotspots": [
-    {
-      "text": "The deadline warning fires only after the answer deadline has passed. The decision record says it should fire as the deadline approaches.",
-      "evidence": "docs/adr/0001-network-fulfillment-bounded-context.md"
-    },
-    {
-      "text": "If releasing the held stock fails after an order settles, nothing retries it: the order no longer counts as awaiting settlement.",
-      "evidence": "docs/docs/ddd/use-cases.md"
-    },
     {
       "text": "The network is always told one package per order, because the shipped-load fact carries no per-order package count yet.",
       "evidence": "docs/adr/0014-explicit-shipment-confirmation-endpoint.md"

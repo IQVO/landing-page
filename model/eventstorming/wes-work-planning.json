@@ -372,7 +372,7 @@
       "evidence": "docs/docs/adr/0020-flowfed-path-observed-throughput-signal.md"
     },
     {
-      "text": "The old forecast and plan routes still answer with a 'moved' error for one release before they go, and their stored tables are kept until a separate approval.",
+      "text": "The old forecast and plan routes are gone and answer 404, but their stored tables are kept until a separate approval and migration drop them.",
       "evidence": "docs/docs/adr/0049-charge-forecast-and-shift-plan-move-to-warehouse-planning.md"
     },
     {

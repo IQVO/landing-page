@@ -184,6 +184,27 @@
       ]
     },
     {
+      "title": "Release the hold of a package lost before it shipped",
+      "story": "A lost package whose shipment news never came means nothing was captured. After a grace, the hold of the order's one pending group is released, not refunded. A shipment arriving later is only logged.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Lost-package sweep"
+      },
+      "policy": "After a grace, release the hold of an order's single pending group when its package was lost",
+      "command": {
+        "name": "ReleaseOnLostBeforeShipment",
+        "via": "timer"
+      },
+      "aggregate": "PaymentAuthorization",
+      "events": [
+        "PaymentReleased"
+      ],
+      "evidence": [
+        "internal/application/usecases/policies.go",
+        "docs/adr/0009-release-the-hold-when-a-package-is-lost-before-its-shipment.md"
+      ]
+    },
+    {
       "title": "Refund a returned package",
       "story": "shipping-and-tracking says a package came back to the sender. What was captured for its group is refunded, less anything already refunded.",
       "trigger": {
@@ -354,8 +375,8 @@
       "evidence": "docs/docs/operations/observability.md"
     },
     {
-      "text": "A lost package whose shipment news never arrived is never refunded automatically. Its fact waits 24 hours, then is escalated.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A lost package never shipped is released only when its order has one pending group. With several, or a returned package, the fact waits 24 hours, then is escalated.",
+      "evidence": "docs/adr/0009-release-the-hold-when-a-package-is-lost-before-its-shipment.md"
     },
     {
       "text": "A provider outage longer than the 24-hour lead lets a hold lapse. The next pass expires it without asking the provider.",

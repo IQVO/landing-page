@@ -437,10 +437,6 @@
   ],
   "hotspots": [
     {
-      "text": "Nobody consumes PackageNotAttempted yet: a closed route re-inducts its packages, but no returned-to-station scan follows and analytics skips the event.",
-      "evidence": "docs/adr/0021-close-route-with-packages-unattempted.md"
-    },
-    {
       "text": "Deactivating a partner releases only routes not yet on the road; a route already out for delivery runs on, and nobody consumes RouteReleased yet.",
       "evidence": "docs/adr/0022-partner-deactivation-releases-planned-routes.md"
     },
