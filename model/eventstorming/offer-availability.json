@@ -457,10 +457,6 @@
       "evidence": "docs/docs/ddd/bounded-context-canvas.md"
     },
     {
-      "text": "While the node-status consumer lags, listings keep their last state and the service still reports ready.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
       "text": "No contract test checks the downstream readers of these events. The reader list comes from the network map, not from this repo.",
       "evidence": "docs/docs/ddd/bounded-context-canvas.md"
     },

@@ -388,13 +388,13 @@
     },
     {
       "title": "Count what the floor really completes",
-      "story": "Completed tasks are counted per process step and minute. A plan's variance view sets them against the planned capacity. It is advice only and never changes a plan.",
+      "story": "Completed tasks are counted per process step and minute, at the site the event names. A plan's variance view sets them against the planned capacity. It is advice only and never changes a plan.",
       "trigger": {
         "kind": "external",
         "system": "fulfillment-execution",
         "event": "TaskCompleted"
       },
-      "policy": "Whenever a task is completed, add it to the count for its process step and minute",
+      "policy": "Whenever a task is completed, add it to the count for its site, process step and minute",
       "updates": [
         "Observed completions"
       ],
@@ -405,7 +405,8 @@
       "evidence": [
         "internal/application/usecases/observed_capacity.go",
         "internal/adapters/inbound/kafka/observed_capacity_consumer.go",
-        "docs/adr/0017-inbound-labour-demand-and-observed-capacity-feedback.md"
+        "docs/adr/0017-inbound-labour-demand-and-observed-capacity-feedback.md",
+        "docs/adr/0028-task-completions-are-attributed-to-the-events-own-site.md"
       ]
     },
     {
@@ -430,10 +431,6 @@
     {
       "text": "A shift event carries no window start and no rate unit field. The window is the event time plus planned hours, and the rate is taken as units per hour.",
       "evidence": "docs/adr/0003-window-coverage-semantics.md"
-    },
-    {
-      "text": "Task completions carry no site, so every completion goes to one configured site.",
-      "evidence": "docs/adr/0017-inbound-labour-demand-and-observed-capacity-feedback.md"
     },
     {
       "text": "Orders whose event names no site still go to one configured site, and cancellations are not netted, so demand can be overstated.",

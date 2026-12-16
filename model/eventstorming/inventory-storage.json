@@ -34,8 +34,30 @@
       ]
     },
     {
+      "title": "Keep which bins are closed for repair",
+      "story": "facility-layout announces when it takes a bin out of service and when it returns it. This context keeps the open closure per bin, so new stock into a closed bin is refused; stock already there stays usable and can be moved out.",
+      "trigger": {
+        "kind": "external",
+        "system": "facility-layout",
+        "event": "LocationSlotTakenOutOfService"
+      },
+      "policy": "Whenever a bin is taken out of or returned to service, record or end its closure",
+      "updates": [
+        "Closed bins"
+      ],
+      "command": {
+        "name": "ApplyLocationServiceState",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/adapters/outbound/facilitycache/out_of_service.go",
+        "internal/adapters/outbound/facilitycache/consumer_apply.go",
+        "docs/docs/adr/0060-out-of-service-locations.md"
+      ]
+    },
+    {
       "title": "Stow stock into a bin",
-      "story": "Inventory control scans the item and then the bin. Hazmat and temperature-sensitive products must go to a fitting zone, and hazard classes that clash may not share a bin. Stowed stock becomes usable.",
+      "story": "Inventory control scans the item and then the bin. Hazmat and temperature-sensitive products must go to a fitting zone, and clashing hazard classes may not share a bin. A bin closed for repair is refused. Stowed stock becomes usable.",
       "trigger": {
         "kind": "actor",
         "name": "Inventory control"
@@ -62,7 +84,8 @@
       "evidence": [
         "internal/application/usecases/stow_stock.go",
         "internal/application/usecases/bin_level_emitter.go",
-        "internal/domain/stock/stock_unit.go"
+        "internal/domain/stock/stock_unit.go",
+        "docs/docs/adr/0060-out-of-service-locations.md"
       ]
     },
     {
@@ -254,6 +277,12 @@
         "internal/adapters/inbound/kafka/inbound_receipt_hold_consumer.go",
         "internal/domain/stock/held_unit.go",
         "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
+      ],
+      "then": [
+        {
+          "system": "exception-management",
+          "does": "opens a case for the held units, and one for any shortfall"
+        }
       ]
     },
     {
@@ -422,7 +451,7 @@
     },
     {
       "title": "Count a bin",
-      "story": "Inventory control counts what is in a bin. A shortfall marks whole units as unlocated, an overage is only reported, and every count is recorded.",
+      "story": "Inventory control counts what is in a bin, optionally by product. A shortfall marks whole units as unlocated, a surplus is recorded as an open claim to decide, and every count is recorded.",
       "trigger": {
         "kind": "actor",
         "name": "Inventory control"
@@ -582,11 +611,7 @@
       "evidence": "docs/docs/adr/0057-cycle-count-overage-reconciliation.md"
     },
     {
-      "text": "The check that stops two identical reservations is best effort. Two requests arriving at the same moment can both pass.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
-      "text": "A hold can ask for more units than are still staged. The stowed rest is reported as a shortfall, but nobody consumes it yet; that stock stays usable.",
+      "text": "A hold reaches only units still waiting to be stowed. The stowed rest stays usable stock until a person decides on the case it opens.",
       "evidence": "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
     }
   ],

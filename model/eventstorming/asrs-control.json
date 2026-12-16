@@ -461,12 +461,12 @@
       "evidence": "docs/adr/0007-a-mismatched-position-is-blocked.md"
     },
     {
-      "text": "Only the material flow controller reads the five older published facts. The displaced and block facts have no reader yet; other readers are designed, not built.",
+      "text": "Material flow control reads the five older facts and exception-management the block facts. The displaced-container fact has no reader; other readers are not built.",
       "evidence": "docs/adr/0003-cloudevents-envelope-and-type-catalogue.md"
     },
     {
-      "text": "A retrieve to a port whose earlier pickup was never confirmed replaces the container still waiting on it; the overlap is only logged.",
-      "evidence": "internal/domain/storagemap/motion.go"
+      "text": "A retrieve to a port whose earlier pickup was never confirmed replaces the container still waiting on it. The overlap is published and counted, but nothing reads it.",
+      "evidence": "docs/adr/0007-a-mismatched-position-is-blocked.md"
     }
   ],
   "opportunities": [
