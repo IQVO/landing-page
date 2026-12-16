@@ -42,7 +42,7 @@
     },
     {
       "title": "Place an order",
-      "story": "Checkout makes and confirms a delivery promise for each shipment group, and only then stores the order. If an offer is stale, nothing is placed and fresh offers come back. Nothing is placed if delivery-promise is down.",
+      "story": "Checkout makes and confirms a delivery promise for each shipment group, and only then stores the order. A stale offer places nothing and brings fresh offers. Calls to delivery-promise retry within a 10 second budget; if it stays down, nothing is placed.",
       "trigger": {
         "kind": "actor",
         "name": "Shopper"
@@ -71,7 +71,8 @@
       "evidence": [
         "internal/application/usecases/checkout.go",
         "internal/domain/customerorder/place.go",
-        "internal/adapters/outbound/deliverypromise/gateway.go"
+        "internal/adapters/outbound/deliverypromise/gateway.go",
+        "docs/adr/0020-bounded-retry-and-a-checkout-budget-for-delivery-promise.md"
       ]
     },
     {
@@ -249,6 +250,28 @@
       "evidence": [
         "internal/application/usecases/consume_promise.go",
         "internal/adapters/inbound/kafka/handlers.go"
+      ]
+    },
+    {
+      "title": "Clear the at-risk signal of a promise",
+      "story": "A promise that was late is on time again. The group's at-risk reason is removed from the tracking view. A risk fact older than the newest one applied changes nothing.",
+      "trigger": {
+        "kind": "external",
+        "system": "delivery-promise",
+        "event": "PromiseRiskCleared"
+      },
+      "policy": "Whenever a promise is no longer at risk, remove the at-risk reason from its group",
+      "updates": [
+        "Group at-risk signal"
+      ],
+      "command": {
+        "name": "ApplyPromiseRiskCleared",
+        "via": "policy"
+      },
+      "aggregate": "CustomerOrder",
+      "evidence": [
+        "internal/application/usecases/consume_promise_risk.go",
+        "docs/adr/0021-a-cleared-promise-risk-clears-the-at-risk-signal.md"
       ]
     },
     {
@@ -480,8 +503,8 @@
   ],
   "hotspots": [
     {
-      "text": "If delivery-promise is slow or down, checkout answers 503. There is no fallback promise, so the shopper must retry.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "If delivery-promise stays down past a 10 second budget, checkout answers 503. A fallback promise is an owner decision, not built, so the shopper must retry.",
+      "evidence": "docs/adr/0020-bounded-retry-and-a-checkout-budget-for-delivery-promise.md"
     },
     {
       "text": "The cancel check is advisory. A lock this context has not yet consumed is invisible, so order-sourcing's answer decides.",

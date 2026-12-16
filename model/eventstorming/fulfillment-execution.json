@@ -89,7 +89,7 @@
     },
     {
       "title": "Claim the next task",
-      "story": "A station asks for work and is given the best-fitting pending task, on a lease so that only one station holds it. Advice from task-interleaving only breaks ties inside a priority band.",
+      "story": "A station asks for work and is given the best-fitting pending task, on a lease so that only one station holds it. With the check-in rule on, a station nobody is checked in at is refused. Advice from task-interleaving only breaks ties inside a priority band.",
       "trigger": {
         "kind": "actor",
         "name": "Station operator"
@@ -116,12 +116,13 @@
       "evidence": [
         "internal/application/usecases/claim_next.go",
         "internal/domain/task/task.go",
-        "docs/docs/adr/0002-pull-based-claimnext-dispatch.md"
+        "docs/docs/adr/0002-pull-based-claimnext-dispatch.md",
+        "docs/docs/adr/0071-work-is-claimed-only-at-a-checked-in-station.md"
       ]
     },
     {
       "title": "Confirm a scan against a pick",
-      "story": "The operator scans an each or a case barcode against a pick task. The scan is checked against the pack view and the picked quantity is counted in eaches.",
+      "story": "The operator scans an each or a case barcode against a pick task. The scan is checked against the pack view and the picked quantity is counted in eaches. Each accepted scan is also announced for analytics.",
       "trigger": {
         "kind": "actor",
         "name": "Station operator"
@@ -136,9 +137,12 @@
       "aggregate": "Task",
       "evidence": [
         "internal/application/usecases/pick_scan.go",
-        "internal/domain/task/pick.go"
+        "internal/domain/task/pick.go",
+        "docs/docs/adr/0069-item-picked-is-raised-once-per-accepted-pick-scan.md"
       ],
-      "events": []
+      "events": [
+        "ItemPicked"
+      ]
     },
     {
       "title": "Form a pick walk",
@@ -167,7 +171,7 @@
     },
     {
       "title": "Complete a task",
-      "story": "The station that holds the lease completes the task. The completion carries what downstream needs: the work unit, the order reference and, for a relocation, the SKU, bins and quantity.",
+      "story": "The station that holds the lease completes the task. The completion carries what downstream needs: the work unit, the order reference, the site when known and, for a relocation, the SKU, bins and quantity.",
       "trigger": {
         "kind": "actor",
         "name": "Station operator"
@@ -196,13 +200,14 @@
         },
         {
           "system": "warehouse-planning",
-          "does": "learns the capacity actually observed"
+          "does": "learns the capacity actually observed, credited to the event's own site"
         }
       ],
       "evidence": [
         "internal/application/usecases/complete_task.go",
         "internal/domain/task/task.go",
-        "docs/docs/adr/0040-task-completed-carries-order-ref.md"
+        "docs/docs/adr/0040-task-completed-carries-order-ref.md",
+        "docs/docs/adr/0070-task-completed-carries-site-id.md"
       ]
     },
     {
@@ -444,34 +449,12 @@
         "internal/domain/shared/transport_events.go",
         "docs/docs/adr/0067-fulfillment-execution-requests-container-transports-from-material-flow-control.md"
       ]
-    },
-    {
-      "title": "Count an item picked (never raised)",
-      "story": "The model has a fact for each item picked, with an encoder for the analytics stream. No use case raises it: picking is tracked per task, from claim to completion.",
-      "trigger": {
-        "kind": "event",
-        "event": "ItemPicked"
-      },
-      "policy": "Whenever an item is picked, copy it to the analytics stream (nothing raises it yet)",
-      "updates": [
-        "Analytics stream"
-      ],
-      "evidence": [
-        "internal/domain/shared/events.go",
-        "internal/adapters/outbound/kafka/analytics_publisher.go",
-        "docs/docs/ddd/domain-events.md"
-      ],
-      "events": []
     }
   ],
   "hotspots": [
     {
-      "text": "A station can claim work without being checked in. Check-in is recorded but does not gate a claim.",
-      "evidence": "docs/docs/ddd/aggregates-and-invariants.md"
-    },
-    {
-      "text": "ItemPicked is defined and has an encoder, but no use case raises it. Picking is tracked per task, not per item.",
-      "evidence": "docs/docs/ddd/domain-events.md"
+      "text": "A station nobody is checked in at can still claim work: the check-in rule is built but off by default, until every claimer in the fleet checks in first.",
+      "evidence": "docs/docs/adr/0071-work-is-claimed-only-at-a-checked-in-station.md"
     },
     {
       "text": "The sort lane is decided for each package, but no conveyor or sorter system exists to act on it.",

@@ -254,6 +254,12 @@
         "internal/adapters/inbound/kafka/inbound_receipt_hold_consumer.go",
         "internal/domain/stock/held_unit.go",
         "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
+      ],
+      "then": [
+        {
+          "system": "exception-management",
+          "does": "opens a case for the held units, and one for any shortfall"
+        }
       ]
     },
     {
@@ -422,7 +428,7 @@
     },
     {
       "title": "Count a bin",
-      "story": "Inventory control counts what is in a bin. A shortfall marks whole units as unlocated, an overage is only reported, and every count is recorded.",
+      "story": "Inventory control counts what is in a bin, optionally by product. A shortfall marks whole units as unlocated, a surplus is recorded as an open claim to decide, and every count is recorded.",
       "trigger": {
         "kind": "actor",
         "name": "Inventory control"
@@ -586,7 +592,7 @@
       "evidence": "docs/docs/ddd/eventstorming.md"
     },
     {
-      "text": "A hold can ask for more units than are still staged. The stowed rest is reported as a shortfall, but nobody consumes it yet; that stock stays usable.",
+      "text": "A hold reaches only units still waiting to be stowed. The stowed rest stays usable stock until a person decides on the case it opens.",
       "evidence": "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
     }
   ],

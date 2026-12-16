@@ -135,7 +135,7 @@
     },
     {
       "title": "Catch a confirmation that checkout missed",
-      "story": "Normally checkout has confirmed already and nothing happens. A promise still provisional inside its hold is confirmed. If the hold has lapsed, it is only logged, never retried.",
+      "story": "Normally checkout has confirmed already and nothing happens. A promise still provisional inside its hold is confirmed. If the hold has lapsed, the promise is taken over as at risk and re-promised.",
       "trigger": {
         "kind": "external",
         "system": "customer-ordering",
@@ -148,12 +148,21 @@
       },
       "aggregate": "Promise",
       "events": [
-        "PromiseConfirmed"
+        "PromiseConfirmed",
+        "PromiseAtRisk"
       ],
       "evidence": [
         "internal/application/usecases/projections_fulfillment.go",
         "internal/adapters/inbound/kafka/dispatch.go",
-        "docs/docs/ddd/eventstorming.md"
+        "docs/docs/ddd/eventstorming.md",
+        "internal/domain/promise/promise_recovery.go",
+        "docs/adr/0033-an-order-placed-on-a-lapsed-hold-is-adopted-at-risk.md"
+      ],
+      "then": [
+        {
+          "system": "customer-ordering",
+          "does": "records the reason in the order's tracking view"
+        }
       ]
     },
     {
@@ -480,10 +489,6 @@
   "hotspots": [
     {
       "text": "A stale departure or wave copy can still be quoted. It is only refused when the promise is made, as a full book.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
-      "text": "An order placed after its hold lapsed leaves a dead promise. The follow-up consumer only logs it and never retries.",
       "evidence": "docs/docs/ddd/eventstorming.md"
     },
     {
