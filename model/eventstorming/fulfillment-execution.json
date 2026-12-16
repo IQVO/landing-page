@@ -89,7 +89,7 @@
     },
     {
       "title": "Claim the next task",
-      "story": "A station asks for work and is given the best-fitting pending task, on a lease so that only one station holds it. With the check-in rule on, a station nobody is checked in at is refused. Advice from task-interleaving only breaks ties inside a priority band.",
+      "story": "A station asks for work and gets the best-fitting pending task, on a lease so only one station holds it. A station nobody is checked in at is refused unless an operator switched that rule off. Interleaving advice only breaks ties in a priority band.",
       "trigger": {
         "kind": "actor",
         "name": "Station operator"
@@ -146,7 +146,7 @@
     },
     {
       "title": "Form a pick walk",
-      "story": "With batching switched on, a station gets one walk of several pick tasks with the same cut-off, up to a maximum and with no hazard clashes. The first task is the one a plain claim would give.",
+      "story": "With batching switched on, a station gets one walk of several pick tasks with the same cut-off, up to a maximum and with no hazard clashes. The first task is the one a plain claim would give, so the same check-in rule applies.",
       "trigger": {
         "kind": "actor",
         "name": "Station operator"
@@ -453,7 +453,7 @@
   ],
   "hotspots": [
     {
-      "text": "A station nobody is checked in at can still claim work: the check-in rule is built but off by default, until every claimer in the fleet checks in first.",
+      "text": "A claim needs someone checked in at the station, not the person claiming: the request names no claimant, and an operator can switch the check-in rule off.",
       "evidence": "docs/docs/adr/0071-work-is-claimed-only-at-a-checked-in-station.md"
     },
     {

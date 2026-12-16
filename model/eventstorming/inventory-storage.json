@@ -34,8 +34,30 @@
       ]
     },
     {
+      "title": "Keep which bins are closed for repair",
+      "story": "facility-layout announces when it takes a bin out of service and when it returns it. This context keeps the open closure per bin, so new stock into a closed bin is refused; stock already there stays usable and can be moved out.",
+      "trigger": {
+        "kind": "external",
+        "system": "facility-layout",
+        "event": "LocationSlotTakenOutOfService"
+      },
+      "policy": "Whenever a bin is taken out of or returned to service, record or end its closure",
+      "updates": [
+        "Closed bins"
+      ],
+      "command": {
+        "name": "ApplyLocationServiceState",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/adapters/outbound/facilitycache/out_of_service.go",
+        "internal/adapters/outbound/facilitycache/consumer_apply.go",
+        "docs/docs/adr/0060-out-of-service-locations.md"
+      ]
+    },
+    {
       "title": "Stow stock into a bin",
-      "story": "Inventory control scans the item and then the bin. Hazmat and temperature-sensitive products must go to a fitting zone, and hazard classes that clash may not share a bin. Stowed stock becomes usable.",
+      "story": "Inventory control scans the item and then the bin. Hazmat and temperature-sensitive products must go to a fitting zone, and clashing hazard classes may not share a bin. A bin closed for repair is refused. Stowed stock becomes usable.",
       "trigger": {
         "kind": "actor",
         "name": "Inventory control"
@@ -62,7 +84,8 @@
       "evidence": [
         "internal/application/usecases/stow_stock.go",
         "internal/application/usecases/bin_level_emitter.go",
-        "internal/domain/stock/stock_unit.go"
+        "internal/domain/stock/stock_unit.go",
+        "docs/docs/adr/0060-out-of-service-locations.md"
       ]
     },
     {
@@ -586,10 +609,6 @@
     {
       "text": "A count that is short on one product and over on another with the same total reports no discrepancy. Shortfalls are only judged for the whole bin.",
       "evidence": "docs/docs/adr/0057-cycle-count-overage-reconciliation.md"
-    },
-    {
-      "text": "The check that stops two identical reservations is best effort. Two requests arriving at the same moment can both pass.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
     },
     {
       "text": "A hold reaches only units still waiting to be stowed. The stowed rest stays usable stock until a person decides on the case it opens.",
