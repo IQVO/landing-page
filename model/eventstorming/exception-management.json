@@ -143,13 +143,13 @@
     },
     {
       "title": "Open a case for a late network order",
-      "story": "An order sent to another site is at risk of missing its acknowledgement deadline, or its hold was cancelled as orphaned. One case is kept per network order. The report repeats while the risk lasts.",
+      "story": "An order sent to another site nears or misses its acknowledgement deadline, or its hold was cancelled as orphaned. One case per order; a missed deadline escalates it at once, and a case resolved before the deadline gets a new one.",
       "trigger": {
         "kind": "external",
         "system": "network-fulfillment",
         "event": "AcknowledgementDeadlineAtRisk"
       },
-      "policy": "Whenever a network order is at risk, open a case for it, or count it on the open one",
+      "policy": "Whenever a network order is at risk, open or count its case; escalate it when the deadline is missed",
       "reads": [
         "Handling policy for this kind of fact"
       ],
@@ -159,11 +159,13 @@
       },
       "aggregate": "Case",
       "events": [
-        "ExceptionOpened"
+        "ExceptionOpened",
+        "ExceptionEscalated"
       ],
       "evidence": [
         "internal/application/usecases/open_or_touch.go",
-        "internal/adapters/inbound/kafka/network_fulfillment_consumer.go"
+        "internal/adapters/inbound/kafka/network_fulfillment_consumer.go",
+        "docs/adr/0019-overdue-acknowledgement-escalates.md"
       ]
     },
     {
@@ -317,6 +319,57 @@
       ]
     },
     {
+      "title": "Open a case for a blocked storage position",
+      "story": "The AS/RS found its rack and its map in disagreement and took a position out of use. One case per block goes to the AS/RS operations queue, so the stalled position has an owner.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "StoragePositionBlocked"
+      },
+      "policy": "Whenever a storage position is blocked, open a case for that block, or count it on the open one",
+      "reads": [
+        "Handling policy for this kind of fact"
+      ],
+      "command": {
+        "name": "OpenOrTouchException",
+        "via": "policy"
+      },
+      "aggregate": "Case",
+      "events": [
+        "ExceptionOpened"
+      ],
+      "evidence": [
+        "internal/adapters/inbound/kafka/asrs_control_consumer.go",
+        "docs/adr/0020-storage-position-block-cases.md"
+      ]
+    },
+    {
+      "title": "Close the case when the position is released",
+      "story": "When an operator releases the block, its case closes on its own. A release with no case is noted and skipped.",
+      "trigger": {
+        "kind": "external",
+        "system": "asrs-control",
+        "event": "StoragePositionUnblocked"
+      },
+      "policy": "Whenever a blocked position is released, close the case of that block",
+      "reads": [
+        "Open cases"
+      ],
+      "command": {
+        "name": "AutoResolveOnClosingFact",
+        "via": "policy"
+      },
+      "aggregate": "Case",
+      "events": [
+        "ExceptionAutoResolved"
+      ],
+      "evidence": [
+        "internal/adapters/inbound/kafka/asrs_control_consumer.go",
+        "internal/application/usecases/close_on_fact.go",
+        "docs/adr/0020-storage-position-block-cases.md"
+      ]
+    },
+    {
       "title": "Open a case for a package that missed its truck",
       "story": "A package was not loaded by its cut-off or by the trailer's departure. One case is kept per package, even if it misses a later load too. It goes to the problem solvers.",
       "trigger": {
@@ -437,6 +490,10 @@
     {
       "text": "Routing works per kind of fact, not per detail. Another queue for one yard finding or one reason needs its own policy.",
       "evidence": "docs/adr/0010-yard-exceptions-consumers-and-routing.md"
+    },
+    {
+      "text": "While a hold-shortfall case is open it shows only the latest shortfall: earlier ones are counted, but their quantities are not kept.",
+      "evidence": "docs/adr/0018-staged-hold-shortfall-cases.md"
     }
   ],
   "opportunities": [
