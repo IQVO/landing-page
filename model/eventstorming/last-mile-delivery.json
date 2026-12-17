@@ -240,7 +240,7 @@
     },
     {
       "title": "Deactivate a delivery partner",
-      "story": "A station planner deactivates a partner. It gets no new routes; routes already planned are not re-checked.",
+      "story": "A station planner deactivates a partner. It gets no new routes, and its routes not yet on the road are released so the packages can go to another partner or wave.",
       "trigger": {
         "kind": "actor",
         "name": "Station planner"
@@ -252,7 +252,14 @@
       "aggregate": "DeliveryServicePartner",
       "evidence": [
         "internal/application/usecases/partners.go",
-        "internal/domain/partner/partner.go"
+        "internal/domain/partner/partner.go",
+        "internal/application/usecases/route_release.go",
+        "docs/adr/0022-partner-deactivation-releases-planned-routes.md"
+      ],
+      "events": [
+        "RouteReleased",
+        "DeliveryWaveCapacityChanged",
+        "PackageInductionDeferred"
       ]
     },
     {
@@ -349,6 +356,30 @@
       ]
     },
     {
+      "title": "Close a route with packages left in the van",
+      "story": "A dispatcher closes a route whose driver will not reach every package. Each unattempted package is announced as not attempted and goes to the next wave, with no failed attempt counted. Nobody listens yet.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Dispatcher"
+      },
+      "command": {
+        "name": "CloseRoute",
+        "operationId": "closeRoute"
+      },
+      "aggregate": "Route",
+      "events": [
+        "PackageNotAttempted",
+        "DeliveryWaveCapacityChanged",
+        "PackageInductionDeferred"
+      ],
+      "evidence": [
+        "internal/application/usecases/route_close.go",
+        "internal/domain/route/route_close.go",
+        "internal/domain/route/events.go",
+        "docs/adr/0021-close-route-with-packages-unattempted.md"
+      ]
+    },
+    {
       "title": "Retry a failed delivery, or send it back",
       "story": "After a failed attempt the package goes on the next eligible wave. After the third failure it is not retried: a return to sender starts.",
       "trigger": {
@@ -406,12 +437,8 @@
   ],
   "hotspots": [
     {
-      "text": "A route stays out for delivery until every package has an attempt. If the driver skips one, the route and its wave stay open.",
-      "evidence": "docs/adr/0002-aggregates-and-invariants.md"
-    },
-    {
-      "text": "Deactivating a partner re-checks nothing: routes already planned keep the partner and the van capacity read at planning time.",
-      "evidence": "docs/adr/0002-aggregates-and-invariants.md"
+      "text": "Deactivating a partner releases only routes not yet on the road; a route already out for delivery runs on, and nobody consumes RouteReleased yet.",
+      "evidence": "docs/adr/0022-partner-deactivation-releases-planned-routes.md"
     },
     {
       "text": "Failure reasons are free text and the optional outcome detail is dormant until a client sends it, so delivery-point flags depend on clients adopting it.",
