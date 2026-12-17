@@ -595,7 +595,7 @@
   ],
   "hotspots": [
     {
-      "text": "There is no sweeper for timed-out reservations. An unread one keeps its stock out of usable until someone reads it.",
+      "text": "By choice there is no sweeper for timed-out reservations: an unread one keeps its stock out of usable until someone reads it. The gap is accepted for now.",
       "evidence": "docs/docs/adr/0003-revocable-reservations.md"
     },
     {

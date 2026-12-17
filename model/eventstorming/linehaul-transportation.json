@@ -493,12 +493,12 @@
   ],
   "hotspots": [
     {
-      "text": "If order-sourcing cancels after the lock, the package stays booked on its departure until the departure leaves.",
-      "evidence": "docs/adr/0002-aggregates-and-invariants.md"
-    },
-    {
       "text": "There is no metric for the unsent-event backlog, consumer lag or the horizon roll, and no alert on parked failed messages; they are read from the database and logs.",
       "evidence": "docs/docs/operations/observability.md"
+    },
+    {
+      "text": "A closed lane now moves its bookings, but a node whose only outbound lane closes gets no new pickups: its bookings fail and wait until a lane opens again.",
+      "evidence": "docs/adr/0018-a-closed-lane-cancels-its-departures.md"
     }
   ]
 }
