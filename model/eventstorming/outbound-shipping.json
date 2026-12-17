@@ -31,7 +31,7 @@
     },
     {
       "title": "Plan a load for a manifested package",
-      "story": "A packed parcel is manifested. Shipping works out which cutoff it must make, joins the open load for that cutoff or plans a new one, and expects the package on it.",
+      "story": "A packed parcel is manifested. Shipping works out which cutoff it must make, joins the open load for that cutoff or plans a new one, which takes the door of an appointment booked earlier.",
       "trigger": {
         "kind": "external",
         "system": "fulfillment-execution",
@@ -39,7 +39,8 @@
       },
       "policy": "Whenever a package is manifested, join the open load for its cutoff or plan one",
       "reads": [
-        "Cutoff schedule"
+        "Cutoff schedule",
+        "Appointments copy"
       ],
       "command": {
         "name": "ExpectPackage",
@@ -47,12 +48,14 @@
       },
       "aggregate": "OutboundLoad",
       "events": [
-        "LoadPlanned"
+        "LoadPlanned",
+        "LoadDoorAssigned"
       ],
       "evidence": [
         "internal/application/usecases/expect_package.go",
         "internal/domain/outboundload/commands.go",
-        "internal/adapters/inbound/kafka/fulfillment_consumer.go"
+        "internal/adapters/inbound/kafka/fulfillment_consumer.go",
+        "docs/adr/0016-planning-a-load-takes-the-door-of-an-earlier-appointment.md"
       ]
     },
     {
@@ -76,7 +79,7 @@
     },
     {
       "title": "Give the load a door",
-      "story": "dock-scheduling books an outbound appointment for a cutoff. The appointment is always kept, and its door goes to the open load of that cutoff.",
+      "story": "dock-scheduling books an outbound appointment for a cutoff. The appointment is always kept, and its door goes to the open load of that cutoff, or to the load planned after it.",
       "trigger": {
         "kind": "external",
         "system": "dock-scheduling",
@@ -98,6 +101,30 @@
         "internal/application/usecases/book_appointment.go",
         "internal/domain/outboundload/commands.go",
         "internal/adapters/inbound/kafka/dock_yard_consumers.go"
+      ]
+    },
+    {
+      "title": "Take the door away when its appointment goes",
+      "story": "When a dock appointment is cancelled, or moved to a time outside the load's run, a load that is still only planned loses its door and waits for another appointment. A load already loading keeps its door.",
+      "trigger": {
+        "kind": "external",
+        "system": "dock-scheduling",
+        "event": "DockAppointmentCancelled"
+      },
+      "policy": "Whenever an appointment is cancelled or rescheduled out of the run, then free the planned load's door",
+      "command": {
+        "name": "CancelAppointment",
+        "via": "policy"
+      },
+      "aggregate": "OutboundLoad",
+      "events": [
+        "LoadDoorUnassigned"
+      ],
+      "evidence": [
+        "internal/application/usecases/appointment_changes.go",
+        "internal/domain/outboundload/commands.go",
+        "internal/adapters/inbound/kafka/dock_yard_consumers.go",
+        "docs/adr/0016-planning-a-load-takes-the-door-of-an-earlier-appointment.md"
       ]
     },
     {
@@ -191,7 +218,7 @@
     },
     {
       "title": "Close the load",
-      "story": "The supervisor closes the load once every package is loaded or short-shipped with a reason. Closing can list the packages to short-ship.",
+      "story": "The supervisor closes the load once every package is loaded or short-shipped with a reason. If the truck already left with a seal, the close also confirms the shipment.",
       "trigger": {
         "kind": "actor",
         "name": "Dock supervisor"
@@ -202,11 +229,23 @@
       },
       "aggregate": "OutboundLoad",
       "events": [
-        "LoadClosed"
+        "LoadClosed",
+        "ShipmentConfirmed"
       ],
       "evidence": [
         "internal/application/usecases/load_commands.go",
-        "internal/domain/outboundload/commands.go"
+        "internal/domain/outboundload/commands.go",
+        "docs/adr/0015-a-departure-before-the-close-is-remembered.md"
+      ],
+      "then": [
+        {
+          "system": "order-management",
+          "does": "marks the lines of the shipped orders as shipped"
+        },
+        {
+          "system": "network-fulfillment",
+          "does": "confirms the network orders on the load as shipped"
+        }
       ]
     },
     {
@@ -251,7 +290,7 @@
     },
     {
       "title": "Confirm the shipment when the truck leaves",
-      "story": "Only the yard's departure fact makes a shipment real. A departure with a seal, for a closed load, ships its loaded packages and tells order-management which orders left.",
+      "story": "Only the yard's departure fact makes a shipment real. A sealed departure for a closed load ships its packages and tells order-management which orders left. A departure before the close is remembered for the close.",
       "trigger": {
         "kind": "external",
         "system": "yard-management",
@@ -282,7 +321,8 @@
       "evidence": [
         "internal/application/usecases/on_departure.go",
         "internal/domain/outboundload/commands.go",
-        "internal/adapters/inbound/kafka/dock_yard_consumers.go"
+        "internal/adapters/inbound/kafka/dock_yard_consumers.go",
+        "docs/adr/0015-a-departure-before-the-close-is-remembered.md"
       ]
     },
     {
@@ -392,16 +432,8 @@
   ],
   "hotspots": [
     {
-      "text": "A truck that leaves before its load is closed never confirms the shipment, even if the load closes right after. Only a new departure would.",
-      "evidence": "docs/adr/0002-ship-confirm-follows-the-physical-departure.md"
-    },
-    {
       "text": "No bill of lading exists before departure, so a carrier that needs it in hand before leaving cannot be served yet.",
       "evidence": "docs/adr/0002-ship-confirm-follows-the-physical-departure.md"
-    },
-    {
-      "text": "An appointment that arrives before its load exists only saves a copy. The door is not assigned when the load is planned later.",
-      "evidence": "docs/docs/operations/troubleshooting.md"
     },
     {
       "text": "Nothing in this repository schedules the missed-load sweep. An outside scheduler has to call it.",

@@ -34,8 +34,30 @@
       ]
     },
     {
+      "title": "Keep which bins are closed for repair",
+      "story": "facility-layout announces when it takes a bin out of service and when it returns it. This context keeps the open closure per bin, so new stock into a closed bin is refused; stock already there stays usable and can be moved out.",
+      "trigger": {
+        "kind": "external",
+        "system": "facility-layout",
+        "event": "LocationSlotTakenOutOfService"
+      },
+      "policy": "Whenever a bin is taken out of or returned to service, record or end its closure",
+      "updates": [
+        "Closed bins"
+      ],
+      "command": {
+        "name": "ApplyLocationServiceState",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/adapters/outbound/facilitycache/out_of_service.go",
+        "internal/adapters/outbound/facilitycache/consumer_apply.go",
+        "docs/docs/adr/0060-out-of-service-locations.md"
+      ]
+    },
+    {
       "title": "Stow stock into a bin",
-      "story": "Inventory control scans the item and then the bin. Hazmat and temperature-sensitive products must go to a fitting zone, and hazard classes that clash may not share a bin. Stowed stock becomes usable.",
+      "story": "Inventory control scans the item and then the bin. Hazmat and temperature-sensitive products must go to a fitting zone, and clashing hazard classes may not share a bin. A bin closed for repair is refused. Stowed stock becomes usable.",
       "trigger": {
         "kind": "actor",
         "name": "Inventory control"
@@ -62,7 +84,8 @@
       "evidence": [
         "internal/application/usecases/stow_stock.go",
         "internal/application/usecases/bin_level_emitter.go",
-        "internal/domain/stock/stock_unit.go"
+        "internal/domain/stock/stock_unit.go",
+        "docs/docs/adr/0060-out-of-service-locations.md"
       ]
     },
     {
@@ -229,6 +252,40 @@
       ]
     },
     {
+      "title": "Hold received stock that receiving flagged",
+      "story": "Receiving flags units as pending a quality check or suspect. Only units still waiting to be stowed move into held stock; any already stowed stay usable and are reported as a shortfall for a person to decide.",
+      "trigger": {
+        "kind": "external",
+        "system": "inbound-receiving",
+        "event": "ReceiptLineHeld"
+      },
+      "policy": "Whenever receiving holds a line, hold the units still staged and report the rest",
+      "updates": [
+        "Staged stock per SKU and owner"
+      ],
+      "command": {
+        "name": "HoldInboundReceiptLine",
+        "via": "policy"
+      },
+      "aggregate": "HeldUnit",
+      "events": [
+        "StockHeld",
+        "StagedHoldShortfall"
+      ],
+      "evidence": [
+        "internal/application/usecases/hold_inbound_receipt_line.go",
+        "internal/adapters/inbound/kafka/inbound_receipt_hold_consumer.go",
+        "internal/domain/stock/held_unit.go",
+        "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
+      ],
+      "then": [
+        {
+          "system": "exception-management",
+          "does": "opens a case for the held units, and one for any shortfall"
+        }
+      ]
+    },
+    {
       "title": "Decide what happens to held stock",
       "story": "Inventory control decides: release it back to the normal flow, return it to the vendor, scrap it, or keep it held for rework. A release books the units as staged stock again.",
       "trigger": {
@@ -247,6 +304,32 @@
       "evidence": [
         "internal/application/usecases/decide_held_disposition.go",
         "internal/domain/stock/held_unit.go"
+      ]
+    },
+    {
+      "title": "Decide what to do with a surplus found by a count",
+      "story": "A cycle count found more stock than recorded. Inventory control approves it, which books the surplus as loose stock in that bin, or rejects it, which books nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Inventory control"
+      },
+      "reads": [
+        "Open count overages"
+      ],
+      "command": {
+        "name": "ReconcileCountOverage",
+        "operationId": "decideCountOverage"
+      },
+      "aggregate": "CountOverage",
+      "events": [
+        "CountOverageReconciled",
+        "CountOverageRejected",
+        "BinStockLevelChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/reconcile_count_overage.go",
+        "internal/domain/stock/count_overage.go",
+        "docs/docs/adr/0057-cycle-count-overage-reconciliation.md"
       ]
     },
     {
@@ -368,7 +451,7 @@
     },
     {
       "title": "Count a bin",
-      "story": "Inventory control counts what is in a bin. A shortfall marks whole units as unlocated, an overage is only reported, and every count is recorded.",
+      "story": "Inventory control counts what is in a bin, optionally by product. A shortfall marks whole units as unlocated, a surplus is recorded as an open claim to decide, and every count is recorded.",
       "trigger": {
         "kind": "actor",
         "name": "Inventory control"
@@ -524,12 +607,12 @@
       "evidence": "docs/docs/adr/0035-confirm-pick-from-task-completed.md"
     },
     {
-      "text": "A cycle-count overage is reported but never reconciled. That needs a separate receiving or audit process.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A count that is short on one product and over on another with the same total reports no discrepancy. Shortfalls are only judged for the whole bin.",
+      "evidence": "docs/docs/adr/0057-cycle-count-overage-reconciliation.md"
     },
     {
-      "text": "The check that stops two identical reservations is best effort. Two requests arriving at the same moment can both pass.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "A hold reaches only units still waiting to be stowed. The stowed rest stays usable stock until a person decides on the case it opens.",
+      "evidence": "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
     }
   ],
   "opportunities": [

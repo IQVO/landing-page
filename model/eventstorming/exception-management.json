@@ -296,6 +296,27 @@
       ]
     },
     {
+      "title": "Open a case for a hold that fell short",
+      "story": "Receiving holds units that stock has already stowed. The units still waiting move into held stock; the rest is a shortfall nobody owns. Each receipt line gets a case, and a later shortfall refreshes it.",
+      "trigger": {
+        "kind": "external",
+        "system": "inventory-storage",
+        "event": "StagedHoldShortfall"
+      },
+      "policy": "Whenever a hold names more units than are still waiting, open or refresh a case for the receipt line",
+      "command": {
+        "name": "OpenOrTouchException",
+        "via": "policy"
+      },
+      "aggregate": "Case",
+      "events": [
+        "ExceptionOpened"
+      ],
+      "evidence": [
+        "docs/adr/0018-staged-hold-shortfall-cases.md"
+      ]
+    },
+    {
       "title": "Open a case for a package that missed its truck",
       "story": "A package was not loaded by its cut-off or by the trailer's departure. One case is kept per package, even if it misses a later load too. It goes to the problem solvers.",
       "trigger": {

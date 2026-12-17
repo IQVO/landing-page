@@ -446,12 +446,39 @@
         "internal/application/usecases/checks_policy.go",
         "internal/domain/yardcheck/yardcheck.go"
       ]
+    },
+    {
+      "title": "Move a trailer off a door that closes or a spot that retires",
+      "story": "When a door closes or a spot is retired under a parked trailer, the yard asks for a move to a free spot. If it cannot (work under way, still secured, no free spot), it flags the trailer once. Nothing reads the flag yet.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Yard supervisor"
+      },
+      "reads": [
+        "Door closures",
+        "Retired spots",
+        "Yard policy"
+      ],
+      "command": {
+        "name": "DisplacedTrailerRelocation",
+        "operationId": "sweepDoorClosures"
+      },
+      "aggregate": "Trailer",
+      "events": [
+        "TrailerDisplacementUnresolved",
+        "YardMoveRequested"
+      ],
+      "evidence": [
+        "internal/application/usecases/displacement.go",
+        "internal/domain/trailer/displacement.go",
+        "docs/adr/0022-relocate-a-trailer-whose-place-closes-or-retires.md"
+      ]
     }
   ],
   "hotspots": [
     {
-      "text": "A door closure or a retired slot under a trailer already there is not handled. Closures only guard arrival. Handling the case is left to a later phase.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
+      "text": "Nobody reads the flag for a trailer stuck at a closed door or retired spot yet. A lifted closure does not cancel the relocation move already asked for.",
+      "evidence": "docs/adr/0022-relocate-a-trailer-whose-place-closes-or-retires.md"
     },
     {
       "text": "Hazmat and reefer rules trust the declared load. The yard cannot check what a trailer holds, and one classified after parking stays where it is.",

@@ -32,7 +32,7 @@
     },
     {
       "title": "Ask for stock when a face runs low",
-      "story": "inventory-storage reports a new bin level. If the pick face of that SKU is now at or below its minimum, a request is raised to move stock from the fullest reserve bin.",
+      "story": "inventory-storage reports a bin level, on a change or in a resync. If the pick face of that SKU is now at or below its minimum, a request is raised to move stock from the fullest reserve bin.",
       "trigger": {
         "kind": "external",
         "system": "inventory-storage",
@@ -66,7 +66,8 @@
         "internal/application/usecases/evaluator.go",
         "internal/domain/detection/detector.go",
         "internal/domain/replenishment/request.go",
-        "internal/adapters/inbound/kafka/inventory_consumer.go"
+        "internal/adapters/inbound/kafka/inventory_consumer.go",
+        "docs/adr/0016-bin-levels-are-fleet-stock-only.md"
       ]
     },
     {
@@ -303,8 +304,8 @@
       "evidence": "docs/adr/0002-aggregates-and-detection-policy.md"
     },
     {
-      "text": "Until a bin changes, its stock level is unknown because inventory-storage has no backfill. Detection then finds no source bin.",
-      "evidence": "docs/docs/ecosystem/integration.md"
+      "text": "A bin that has not changed stays unknown here until an operator runs inventory-storage's level resync. Its startup run is off by default.",
+      "evidence": "docs/adr/0016-bin-levels-are-fleet-stock-only.md"
     }
   ],
   "opportunities": [
