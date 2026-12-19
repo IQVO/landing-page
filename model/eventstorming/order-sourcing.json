@@ -524,10 +524,6 @@
       "evidence": "docs/adr/0015-carrier-and-follower-consolidation-at-release.md"
     },
     {
-      "text": "If the pickup departure of a locked group is cancelled, no transition handles it: the departures copy changes and nothing else.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
       "text": "If the answer timeout cancels a requested cancel first, a later vendor refusal changes nothing here: the vendor ships a group this context cancelled.",
       "evidence": "docs/adr/0024-vendor-cancel-answers-consumed-handshake-on-by-default.md"
     },

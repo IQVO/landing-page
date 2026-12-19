@@ -498,16 +498,16 @@
       "evidence": "docs/adr/0002-aggregates-invariants-and-assumptions.md"
     },
     {
-      "text": "A retired door blocks new bookings only. Appointments already on it are left untouched.",
-      "evidence": "docs/adr/0002-aggregates-invariants-and-assumptions.md"
-    },
-    {
       "text": "Appointment facts do not yet say whether an agent made the change. Only carrier facts carry that attribution so far.",
       "evidence": "docs/adr/0012-carrier-registry.md"
     },
     {
       "text": "The carrier registry is opt-in: a carrier that was never registered can still book. Only a suspended one is refused.",
       "evidence": "docs/adr/0012-carrier-registry.md"
+    },
+    {
+      "text": "A retired door's appointment that is busy at that moment stays booked on the gone door until the next sweep; meanwhile a change needing that door is refused.",
+      "evidence": "docs/adr/0017-a-retired-door-rehomes-its-appointments.md"
     }
   ],
   "opportunities": [

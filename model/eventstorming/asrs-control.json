@@ -197,6 +197,12 @@
         "internal/application/usecases/mismatch.go",
         "internal/domain/storagemap/blocked.go",
         "docs/adr/0007-a-mismatched-position-is-blocked.md"
+      ],
+      "then": [
+        {
+          "system": "exception-management",
+          "does": "Opens one case per block for the AS/RS operations queue"
+        }
       ]
     },
     {
@@ -397,6 +403,12 @@
         "internal/application/usecases/mismatch.go",
         "internal/domain/storagemap/blocked.go",
         "docs/adr/0007-a-mismatched-position-is-blocked.md"
+      ],
+      "then": [
+        {
+          "system": "exception-management",
+          "does": "Closes the block's case on its own"
+        }
       ]
     },
     {

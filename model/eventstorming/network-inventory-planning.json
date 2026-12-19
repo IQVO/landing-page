@@ -398,10 +398,6 @@
       "evidence": "docs/docs/adr/0022-cancel-after-allocation-compensation.md"
     },
     {
-      "text": "If the dispatch path is not configured, the dispatch work is withheld and nothing releases it later. The transfer waits in picked.",
-      "evidence": "docs/docs/ddd/eventstorming.md"
-    },
-    {
       "text": "The scheduled rebalance cannot see stock positions, so it plans only from site capability, demand and catalogues.",
       "evidence": "docs/docs/adr/0015-rebalance-policy-and-lane-catalogue.md"
     },
