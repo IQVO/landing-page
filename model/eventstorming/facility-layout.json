@@ -179,6 +179,36 @@
       ]
     },
     {
+      "title": "Say how an aisle's levels are reached",
+      "story": "An operator records what it takes to reach each level of an aisle: from the floor, a step, a lifting truck or a narrow-aisle truck. Declaring the same profile again changes nothing. This context records the fact and enforces nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "reads": [
+        "Aisle (must exist)"
+      ],
+      "command": {
+        "name": "DeclareAisleAccessProfile",
+        "operationId": "declareAisleAccessProfile"
+      },
+      "aggregate": "Aisle",
+      "events": [
+        "AisleAccessProfileDeclared"
+      ],
+      "then": [
+        {
+          "system": "fulfillment-execution",
+          "does": "keeps a copy of how each aisle is reached"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/declare_aisle_access_profile.go",
+        "internal/domain/shared/access_profile_events.go",
+        "docs/docs/adr/0054-aisle-access-profile.md"
+      ]
+    },
+    {
       "title": "Define a kind of slot",
       "story": "An operator defines a reusable slot type such as a pallet rack, with its role (storage, dock, yard, work centre and others) and, where the role needs it, weight and volume limits.",
       "trigger": {

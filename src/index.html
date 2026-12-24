@@ -551,7 +551,7 @@
       <li class="strength reveal">
         <h3><span class="strength__n mono">D</span>Built for agents, not only people</h3>
         <div>
-          <p>{{mcp}} contexts ship an MCP server and all {{a2a}} an A2A agent card. Kafka carries facts, MCP carries an agent&rsquo;s tools, A2A carries the delegation of a goal: three transports, no overlap. The ops agent&rsquo;s one write path is human-gated.</p>
+          <p>{{mcp}} contexts ship an MCP server and all {{a2a}} an A2A agent card. Kafka carries facts, MCP carries an agent&rsquo;s tools, A2A carries the delegation of a goal: three transports, no overlap. The ops agent has two write paths, both off by default and both gated by a person.</p>
           <p class="proof mono"><a href="{{docs}}/architecture/a2a-agents" rel="noopener">A2A agents</a> · <a href="{{github}}/warehouse-ops-agent" rel="noopener">warehouse-ops-agent</a></p>
         </div>
       </li>
@@ -696,6 +696,7 @@
     <div class="cta reveal">
       <a class="btn btn--solid" href="/eventstorming/#big-picture">See the big picture</a>
       <a class="btn btn--ghost" href="/eventstorming/#boards">Browse the {{es.boards}} boards</a>
+      <a class="btn btn--ghost" href="https://iqvo.cloud/assets-control/journeys" rel="noopener">Follow a journey</a>
     </div>
     <p class="caveat reveal"><strong>A reconstruction, not a workshop.</strong> A real EventStorming puts domain experts in a room. These boards are rebuilt from what each repository says today, and a script checks every event, command and aggregate against the sources: a board that invents or omits one fails the build. Hot spots are only gaps the decision records already admit.</p>
   </div>
@@ -720,6 +721,7 @@
           <li><a href="{{docs}}/network" rel="noopener"><b>Retail network</b><span>The second domain: node, promise and parcel logistics</span></a></li>
           <li><a href="{{docs}}/storefront" rel="noopener"><b>Digital storefront</b><span>Content, pricing, cart, checkout, payments</span></a></li>
           <li><a href="https://iqvo.cloud/assets-control/" rel="noopener"><b>Assets Control</b><span>The design-time map of the fleet: systems, contracts, events and how they connect</span></a></li>
+          <li><a href="https://iqvo.cloud/assets-control/journeys" rel="noopener"><b>End-to-end journeys</b><span>Follow an order, a truck or a return across every context, with the contract behind each hand-off</span></a></li>
           <li><a href="{{docs}}/fleet-health/ecosystem-gaps" rel="noopener"><b>Ecosystem gaps</b><span>What is still wrong, written down</span></a></li>
           <li><a href="/engineering/"><b>Engineering study</b><span>Quality, PRs and commits per project per month; a report every week</span></a></li>
           <li><a href="/architecture/"><b>Architecture assessment</b><span>Ten fitness functions per project: structure, coupling, contracts, governance</span></a></li>

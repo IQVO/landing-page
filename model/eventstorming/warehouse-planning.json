@@ -44,29 +44,6 @@
       ]
     },
     {
-      "title": "Keep the process flows behind the plans",
-      "story": "The hand-made process path list is retired and said goodbye at its old address. The steps a plan follows now arrive only as flows kept current whenever process-path-management changes a path.",
-      "trigger": {
-        "kind": "external",
-        "system": "process-path-management",
-        "event": "ProcessPathUpdated"
-      },
-      "policy": "Whenever a process path changes, refresh this warehouse's copy of its steps.",
-      "command": {
-        "name": "ApplyProcessPathChange",
-        "via": "policy"
-      },
-      "aggregate": "Flow",
-      "updates": [
-        "Process flows"
-      ],
-      "evidence": [
-        "internal/adapters/inbound/kafka/process_flow_consumer.go",
-        "internal/domain/processflow/flow.go",
-        "docs/adr/0025-process-flows-from-process-path-management.md"
-      ]
-    },
-    {
       "title": "Register a capacity limit by hand",
       "story": "A planner records one limit on a process at a location for a time window: labour, location, equipment, station, conveyor, buffer or replenishment. The lowest limit is what the process can really do. An announcement goes out only if that figure moves.",
       "trigger": {
@@ -177,6 +154,31 @@
         "internal/domain/capacityplan/supersede.go",
         "internal/domain/capacityplan/events.go",
         "docs/adr/0024-forecast-demand-and-plan-scenarios.md"
+      ]
+    },
+    {
+      "title": "Keep the shift calendar at hand",
+      "story": "The scheduling service owns when a shift starts and ends. This context keeps the newest version of each shift and marks cancelled ones, so a labour plan that names a shift can take its hours from the calendar.",
+      "trigger": {
+        "kind": "external",
+        "system": "workforce-scheduling",
+        "event": "ShiftScheduled",
+        "outside": true
+      },
+      "policy": "Whenever a shift is scheduled or cancelled, keep its newest version and ignore older ones",
+      "command": {
+        "name": "RecordScheduledShift",
+        "via": "policy"
+      },
+      "aggregate": "Shift",
+      "updates": [
+        "Scheduled shifts"
+      ],
+      "evidence": [
+        "internal/adapters/inbound/kafka/scheduled_shift_consumer.go",
+        "internal/application/usecases/scheduled_shift.go",
+        "internal/domain/scheduledshift/shift.go",
+        "docs/adr/0029-the-scheduled-shift-owns-the-shift-window.md"
       ]
     },
     {
