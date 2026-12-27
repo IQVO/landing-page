@@ -110,6 +110,18 @@ const all = [
       m.filter = m.filter === keys[k] ? null : keys[k];
       m.sel = null;
     })) },
+  // A keyboard user tabs to a legend button and presses it: focus must stay on it.
+  { name: 'legendkey', arb: fc.nat(3).map((i) => step(`legendkey ${i}`, (m, p) => {
+      const keys = MODES[m.mode].keys;
+      const k = i % keys.length;
+      const button = p.$$('[data-map-legend] button')[k];
+      button.focus();
+      engage(m);
+      p.click(button);
+      m.filter = m.filter === keys[k] ? null : keys[k];
+      m.sel = null;
+      assert.equal(p.doc.activeElement, p.$$('[data-map-legend] button')[k], 'focus stays on the pressed legend button');
+    })) },
   { name: 'arrows', arb: fc.constantFrom('ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'Escape', 'x').map((key) => step(`arrows ${key}`, (m, p) => {
       p.key(p.$('[data-map-stage]'), key);
       engage(m);
@@ -164,7 +176,7 @@ const fresh = () => {
 test('event map matches its model', async () => {
   seen.clear();
   await model(all.map((a) => a.arb), fresh, SHORT);
-  assert.deepEqual([...seen].sort(), [...PASSIVE, 'arrows', 'modekey', 'tap'].sort());
+  assert.deepEqual([...seen].sort(), [...PASSIVE, 'arrows', 'legendkey', 'modekey', 'tap'].sort());
 });
 
 test('idle tour matches its model while nobody takes over', async () => {
