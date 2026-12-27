@@ -41,4 +41,13 @@ grep -q "A study project." <<<"$ENG"                                         && 
 WEEK="$(grep -o '/engineering/weeks/[0-9]\{4\}-W[0-9]\{2\}/' <<<"$WEEKS" | sed -n 1p)"
 [ -n "$WEEK" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE$WEEK")" = "200" ] && ok "weekly report served ($WEEK)" || fail "weekly report"
 curl -s -D- -o /dev/null "$BASE/engineering" | tr -d '\r' | grep -i '^location:' | grep -q ' /engineering/$' && ok "relative slash redirect" || fail "slash redirect"
+# partner onboarding (ADR 0008): the asked-for URL has no trailing slash, and the pages are documentation only
+ONB="$(curl -s "$BASE/onboarding/")"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/onboarding/")" = "200" ]   && ok "onboarding served"            || fail "onboarding"
+curl -s -D- -o /dev/null "$BASE/onboarding" | tr -d '\r' | grep -i '^location:' | grep -q ' /onboarding/$' && ok "/onboarding redirects to /onboarding/" || fail "onboarding slash redirect"
+grep -q "A study project." <<<"$ONB"                                         && ok "onboarding keeps the banner"  || fail "onboarding banner"
+for lane in vendor seller calling reference; do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/onboarding/$lane/")" = "200" ] && ok "onboarding/$lane served" || fail "onboarding/$lane"
+done
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/onboarding/")" = "405" ] && ok "405 for POST on onboarding" || fail "onboarding 405"
 echo "smoke passed"
