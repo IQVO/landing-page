@@ -28,6 +28,8 @@ harness-template: v4
 | lefthook pre-push | `lefthook.yml` | `make check` | push | yes (local) |
 | `guide-lint` | `.github/workflows/ci.yml` | `guide_lint.py` (skills load, cited paths and `make` targets exist, context budget), `repo_lint.py` (workflow paths, `needs:`, Dependabot, stale owner, placeholders), `test_hook.py`, `test_red_issue.py`, `test_repo_lint.py` | PR + push to develop/main | yes |
 | `check` | ci.yml | `make check`: build `dist/`, then `scripts/check.mjs` (links, ids, a11y basics, strict CSP, size budget, facts consistency, verbatim disclaimer) | PR + push | yes |
+| `prop-fuzz` | ci.yml | `make prop`: fast-check model tests of `map.js`, `app.js` menu and tabs, `swap.js` in jsdom (`PBT.md`) | PR + push | yes |
+| Nightly model tests | `.github/workflows/fuzz-nightly.yml` | `make prop FC_RUNS=5000` | daily (default branch) | no |
 | `image` | ci.yml | `make docker-test`: build the image, run it read-only, `scripts/smoke.sh` (non-root, headers, immutable hashed assets, gzip, 404/405, relative redirect, `/healthz`) | PR + push | yes |
 | `trivy-scan` | ci.yml | image build + Trivy (SARIF upload) | PR into main | yes |
 | CodeQL | `.github/workflows/codeql.yml` | JavaScript analysis | PR, push, weekly | yes |

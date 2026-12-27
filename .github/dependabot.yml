@@ -1,7 +1,16 @@
 version: 2
 updates:
 
-  # No npm entry: the project has no npm dependencies (Node is used with the standard library only).
+  # npm: test-only dev dependencies (fast-check, jsdom). The image build installs nothing.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
 
   - package-ecosystem: github-actions
     directory: /
