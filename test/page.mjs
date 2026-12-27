@@ -9,7 +9,8 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 // Scripts are stripped from the markup; load() evaluates the one under test from source.
 // Sections without scripted state are dropped too: parsing is most of the cost of a run.
 const html = (() => {
-  const full = new JSDOM(read('dist/index.html').replace(/<script src=[^>]*><\/script>/g, ''));
+  const full = new JSDOM(read('dist/index.html'));
+  full.window.document.querySelectorAll('script[src]').forEach((el) => el.remove());
   for (const el of full.window.document.querySelectorAll('main > section, footer')) {
     if (!el.querySelector('[data-map], [data-tabs], [data-swap]')) el.remove();
   }
