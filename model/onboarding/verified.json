@@ -1,0 +1,167 @@
+{
+  "at": "2026-12-27T18:56:07Z",
+  "scope": "Builds of origin/develop of the four services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway.",
+  "revisions": {
+    "seller-inbound": "5493499",
+    "vendor-connectivity": "3cf7782",
+    "node-topology": "560dea7",
+    "offer-availability": "ab828b2"
+  },
+  "operations": [
+    {
+      "context": "node-topology",
+      "operationId": "activateNode",
+      "status": 200
+    },
+    {
+      "context": "node-topology",
+      "operationId": "defineRegion",
+      "status": 201
+    },
+    {
+      "context": "node-topology",
+      "operationId": "listNodes",
+      "status": 200
+    },
+    {
+      "context": "node-topology",
+      "operationId": "listRegions",
+      "status": 200
+    },
+    {
+      "context": "offer-availability",
+      "operationId": "browseCatalog",
+      "status": 200
+    },
+    {
+      "context": "offer-availability",
+      "operationId": "createCatalogItem",
+      "status": 201
+    },
+    {
+      "context": "offer-availability",
+      "operationId": "createListing",
+      "status": 201
+    },
+    {
+      "context": "offer-availability",
+      "operationId": "declarePackLevel",
+      "status": 200
+    },
+    {
+      "context": "offer-availability",
+      "operationId": "getCatalogItem",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "addCarton",
+      "status": 201
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "confirmInboundPlan",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "createInboundPlan",
+      "status": 201
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "createInboundShipment",
+      "status": 201
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "getInboundPlanPlacementOptions",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "getInboundShipment",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "getSellerCapacityAllocations",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "getSellerScorecard",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "getShipmentLabels",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "labelInboundShipment",
+      "status": 200
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "onboardSeller",
+      "status": 201
+    },
+    {
+      "context": "seller-inbound",
+      "operationId": "shipInboundShipment",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "declareNodeProfile",
+      "status": 202
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "getNode",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "getTransaction",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "getVendor",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "listVendorNodes",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "onboardVendor",
+      "status": 201
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "pollInboundShipments",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "pollPurchaseOrders",
+      "status": 200
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "registerVendorNode",
+      "status": 202
+    },
+    {
+      "context": "vendor-connectivity",
+      "operationId": "submitInventory",
+      "status": 202
+    }
+  ]
+}

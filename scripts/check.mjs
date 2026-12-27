@@ -65,8 +65,9 @@ const archPages = walkAll(path.join(DIST, 'architecture')).filter((f) => f.endsW
 const ccPages = walkAll(path.join(DIST, 'cleancode')).filter((f) => f.endsWith('.html')).map((f) => path.relative(DIST, f).split(path.sep).join('/'));
 const briefPages = walkAll(path.join(DIST, 'briefings')).filter((f) => f.endsWith('.html')).map((f) => path.relative(DIST, f).split(path.sep).join('/'));
 const esPages = walkAll(path.join(DIST, 'eventstorming')).filter((f) => f.endsWith('.html')).map((f) => path.relative(DIST, f).split(path.sep).join('/'));
+const onbPages = walkAll(path.join(DIST, 'onboarding')).filter((f) => f.endsWith('.html')).map((f) => path.relative(DIST, f).split(path.sep).join('/'));
 
-for (const page of ['index.html', '404.html', ...engPages, ...archPages, ...ccPages, ...briefPages, ...esPages]) {
+for (const page of ['index.html', '404.html', ...engPages, ...archPages, ...ccPages, ...briefPages, ...esPages, ...onbPages]) {
   if (!exists(page)) { fail(`${page} missing from dist/`); continue; }
   const html = read(page);
 
@@ -377,6 +378,99 @@ for (const page of ['index.html', '404.html', ...engPages, ...archPages, ...ccPa
   if (age > 45) console.warn(`warn: eventstorming.json is ${age.toFixed(0)} days old (\`make eventstorming\`)`);
 }
 
+// ---- partner onboarding: five pages, every call equal to the data, documentation only, honest about the gaps ----
+{
+  const onb = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'onboarding.json'), 'utf8'));
+  const docsUrl = (process.env.DOCS_URL || cfg.docsUrl).replace(/\/+$/, '');
+  const lanes = Object.keys(onb.lanes);
+  const want = ['onboarding/index.html', ...lanes.map((l) => `onboarding/${l}/index.html`), 'onboarding/calling/index.html', 'onboarding/reference/index.html'];
+  if (onbPages.length !== want.length || want.some((f) => !onbPages.includes(f))) fail(`onboarding: pages are ${onbPages.join(', ')}; expected ${want.join(', ')}`);
+  const count = (html, re) => (html.match(re) || []).length;
+  const escH = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // no page may act: the site is GET/HEAD only and the CSP forbids scripts and requests
+  for (const f of onbPages) for (const tag of ['<script', '<form', '<input', '<button', '<iframe']) if (read(f).includes(tag)) fail(`${f}: contains ${tag}; the onboarding pages are documentation only`);
+
+  // the data agrees with itself
+  const used = new Map();
+  for (const l of lanes) for (const st of onb.lanes[l].steps) for (const c of st.calls) used.set(`${c.context}/${c.operationId}`, c);
+  if (used.size !== onb.counts.operations || onb.reference.length !== used.size) fail(`onboarding: ${used.size} operations in the steps, counts say ${onb.counts.operations}, the reference lists ${onb.reference.length}`);
+  if (onb.reference.filter((r) => r.verified).length !== onb.counts.verified) fail('onboarding: the verified count differs from the reference rows marked verified');
+  for (const l of lanes) {
+    const L = onb.lanes[l];
+    if (L.steps.length !== onb.counts.steps[l]) fail(`onboarding: ${l} has ${L.steps.length} steps, counts say ${onb.counts.steps[l]}`);
+    const reg = L.steps.filter((s) => s.phase === 'register');
+    if (reg.length !== onb.counts.registrationSteps[l] || reg.filter((s) => s.actor === l).length !== onb.counts.registrationByPartner[l]) fail(`onboarding: ${l} registration counts differ from its steps`);
+    for (const st of L.steps) for (const c of st.calls) {
+      if (!onb.contexts[c.context] || !c.url.startsWith(`${onb.contexts[c.context].prefix}/`)) fail(`onboarding: ${st.id} ${c.operationId} is not under its service's gateway path`);
+      if (c.example && !c.hasBody) fail(`onboarding: ${st.id} ${c.operationId} has an example body but takes none`);
+    }
+  }
+
+  // each lane page shows every step and every call of the data, with the method, the path and the reference link
+  for (const l of lanes) {
+    const L = onb.lanes[l];
+    const f = `onboarding/${l}/index.html`;
+    if (!exists(f)) continue;
+    const html = read(f);
+    const calls = L.steps.flatMap((s) => s.calls);
+    if (count(html, /<article class="step"/g) !== L.steps.length) fail(`${f}: ${count(html, /<article class="step"/g)} step cards, data has ${L.steps.length}`);
+    if (count(html, /<div class="call" /g) !== calls.length) fail(`${f}: ${count(html, /<div class="call" /g)} calls shown, data has ${calls.length}`);
+    for (const st of L.steps) if (!html.includes(`id="step-${st.id.toLowerCase()}"`)) fail(`${f}: step ${st.id} is missing`);
+    for (const c of calls) {
+      if (!html.includes(`<span class="verb verb--${c.method.toLowerCase()}">${c.method}</span> <code class="call__url">${escH(c.url)}</code>`)) fail(`${f}: ${c.method} ${c.url} is not shown as the data has it`);
+      if (!html.includes(`href="${docsUrl}${c.docs}"`)) fail(`${f}: ${c.operationId} lacks its reference link`);
+      if (c.example && !html.includes(escH(`curl -X ${c.method} '${onb.gateway}${c.url}`))) fail(`${f}: ${c.operationId} lacks its example request`);
+    }
+    const marks = count(html, /class="seen seen--y"/g);
+    if (marks !== calls.filter((c) => c.verified).length) fail(`${f}: ${marks} calls marked as answered, data has ${calls.filter((c) => c.verified).length}`);
+    const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    if (!text.includes('There is no authentication')) fail(`${f}: does not say there is no authentication`);
+    if (!text.includes(onb.gateway)) fail(`${f}: does not name the local gateway`);
+    if (count(html, /<ol class="track"/g) !== 1) fail(`${f}: the step tracker is missing`);
+  }
+
+  // the overview: the numbers, both lanes, every gap, the study framing
+  if (exists('onboarding/index.html')) {
+    const hub = read('onboarding/index.html');
+    const text = hub.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    for (const [label, v] of [['vendor steps', onb.counts.steps.vendor], ['seller steps', onb.counts.steps.seller], ['API operations named', onb.counts.operations], ['of those, run and answered', onb.counts.verified], ['services behind them', onb.counts.contexts]]) {
+      if (!hub.includes(`<dt>${label}</dt><dd>${v}</dd>`)) fail(`onboarding: the overview does not show "${label}" = ${v}`);
+    }
+    if (count(hub, /<tr id="gap-/g) !== onb.gaps.length) fail(`onboarding: ${count(hub, /<tr id="gap-/g)} gaps shown, data has ${onb.gaps.length}`);
+    for (const id of ['lanes', 'not-here', 'verified', 'glossary']) if (!hub.includes(`id="${id}"`)) fail(`onboarding: the overview lacks #${id}`);
+    for (const l of lanes) if (!hub.includes(`href="/onboarding/${l}/"`)) fail(`onboarding: the overview does not link the ${l} lane`);
+    if (!text.includes('There is no commercial service, no sign-up and no public API address.')) fail('onboarding: the overview no longer says what does not exist');
+    if (count(hub, /<dl class="gloss">[\s\S]*?<\/dl>/g) !== 1 || count(hub.match(/<dl class="gloss">[\s\S]*?<\/dl>/)[0], /<dt>/g) !== onb.glossary.length) fail('onboarding: the glossary differs from the data');
+  }
+
+  // the reference: one row per operation, marked as the data says
+  if (exists('onboarding/reference/index.html')) {
+    const ref = read('onboarding/reference/index.html');
+    if (count(ref, /<tr id="op-/g) !== onb.reference.length) fail(`onboarding: the reference has ${count(ref, /<tr id="op-/g)} rows, data has ${onb.reference.length}`);
+    for (const r of onb.reference) {
+      if (!ref.includes(`<span class="verb verb--${r.method.toLowerCase()}">${r.method}</span> <code>${escH(r.url)}</code>`)) fail(`onboarding: the reference lacks ${r.method} ${r.url}`);
+      if (!ref.includes(`href="${docsUrl}${r.docs}"`)) fail(`onboarding: the reference lacks the link of ${r.operationId}`);
+    }
+    if (count(ref, /class="seen seen--y"/g) !== onb.counts.verified) fail('onboarding: the reference marks a different number of operations as answered than the data');
+  }
+  if (exists('onboarding/calling/index.html')) {
+    const cal = read('onboarding/calling/index.html');
+    for (const [id, c] of Object.entries(onb.contexts)) if (!cal.includes(`<th scope="row">${id}</th><td><code>${c.prefix}</code></td><td>${c.writesWithKey} of ${c.writes}</td><td>${c.asyncWrites}</td><td>${c.rateLimited} of ${c.operations}</td><td>${c.authenticated ? 'declared' : 'none'}</td>`)) fail(`onboarding: the conventions table differs from the data for ${id}`);
+    for (const c of onb.conventions) if (!cal.includes(`<article id="${c.id}">`)) fail(`onboarding: convention ${c.id} is missing`);
+    // fleet fact (AGENTS.md hard constraint 5): REST is unauthenticated; a spec that declares auth must not slip onto the page unnoticed
+    for (const [id, c] of Object.entries(onb.contexts)) if (c.authenticated) fail(`onboarding: ${id} now declares authentication; the pages say there is none`);
+  }
+  // onb.css is weighed with these pages (see the size budget): no other page may link it
+  for (const f of ['index.html', ...engPages, ...archPages, ...ccPages, ...briefPages, ...esPages]) if (/\/assets\/css\/onb\./.test(read(f))) fail(`${f}: links onb.css, which belongs to the onboarding pages only`);
+  // the home page teaser quotes the same numbers
+  if (!read('index.html').includes('href="/onboarding/"')) fail('index.html: no link to /onboarding/');
+  for (const [label, v] of [['vendor steps', onb.counts.steps.vendor], ['seller steps', onb.counts.steps.seller], ['API operations named', onb.counts.operations], ['run and answered', onb.counts.verified], ['gaps stated', onb.counts.gaps]]) {
+    if (!read('index.html').includes(`<dt>${label}</dt><dd>${v}</dd>`)) fail(`index.html: the onboarding band does not show "${label}" = ${v}`);
+  }
+  const age = (Date.now() - Date.parse(onb.generatedAt)) / 86400000;
+  if (age > 45) console.warn(`warn: onboarding.json is ${age.toFixed(0)} days old (\`make onboarding\`)`);
+}
+
 // ---- size budget (bytes, uncompressed) ----
 // The landing page keeps its own budget; the generated engineering study under /engineering/ has a separate one.
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
@@ -386,7 +480,10 @@ const archDir = path.join(DIST, 'architecture') + path.sep;
 const briefDir = path.join(DIST, 'briefings') + path.sep;
 const esDir = path.join(DIST, 'eventstorming') + path.sep;
 const ccDir = path.join(DIST, 'cleancode') + path.sep;
-const sum = (re, pick = (f) => !f.startsWith(engDir) && !f.startsWith(archDir) && !f.startsWith(ccDir) && !f.startsWith(briefDir) && !f.startsWith(esDir)) => files.filter((f) => pick(f) && re.test(f)).reduce((s, f) => s + fs.statSync(f).size, 0);
+const onbDir = path.join(DIST, 'onboarding') + path.sep;
+// onb.css is linked only from the onboarding pages, so it is weighed with them, not with the landing page
+const onbCss = (f) => /[\\/]assets[\\/]css[\\/]onb\.[0-9a-f]{8}\.css$/.test(f);
+const sum = (re, pick = (f) => !f.startsWith(engDir) && !f.startsWith(archDir) && !f.startsWith(ccDir) && !f.startsWith(briefDir) && !f.startsWith(esDir) && !f.startsWith(onbDir) && !onbCss(f)) => files.filter((f) => pick(f) && re.test(f)).reduce((s, f) => s + fs.statSync(f).size, 0);
 const budget = [['html', /\.html$/, 90e3], ['css', /\.css$/, 90e3], ['js', /\.js$/, 50e3], ['fonts', /\.woff2$/, 200e3], ['total', /./, 700e3]];
 for (const [name, re, max] of budget) {
   const n = sum(re);
@@ -412,6 +509,10 @@ const esLargest = Math.max(...files.filter((f) => f.startsWith(esDir)).map((f) =
 if (esHtml > 2.5e6) fail(`budget: eventstorming html is ${(esHtml / 1024).toFixed(0)} KiB, max 2441 KiB`);
 if (esLargest > 180e3) fail(`budget: largest eventstorming page is ${(esLargest / 1024).toFixed(0)} KiB, max 176 KiB`);
 if (briefLargest > 220e3) fail(`budget: largest briefings page is ${(briefLargest / 1024).toFixed(0)} KiB, max 214 KiB`);
+const onbHtml = sum(/\.(html|css)$/, (f) => f.startsWith(onbDir) || onbCss(f));
+const onbLargest = Math.max(...files.filter((f) => f.startsWith(onbDir)).map((f) => fs.statSync(f).size));
+if (onbHtml > 400e3) fail(`budget: onboarding html + its stylesheet is ${(onbHtml / 1024).toFixed(0)} KiB, max 391 KiB`);
+if (onbLargest > 120e3) fail(`budget: largest onboarding page is ${(onbLargest / 1024).toFixed(0)} KiB, max 117 KiB`);
 // hashed asset referenced by the page must exist (catches a stale dist)
 for (const m of read('index.html').matchAll(/(?:href|src)="(\/assets\/(?:css|js)\/[^"]+)"/g)) if (!exists(m[1].slice(1))) fail(`missing hashed asset ${m[1]}`);
 
@@ -419,4 +520,4 @@ if (errors.length) {
   console.error(`check failed (${errors.length}):\n - ${errors.join('\n - ')}`);
   process.exit(1);
 }
-console.log(`check ok: ${files.length} files (${engPages.length} engineering, ${archPages.length} architecture, ${ccPages.length} clean-code, ${briefPages.length} briefing pages, ${esPages.length} eventstorming pages), html ${(sum(/\.html$/) / 1024).toFixed(0)} KiB, css ${(sum(/\.css$/) / 1024).toFixed(0)} KiB, js ${(sum(/\.js$/) / 1024).toFixed(0)} KiB, fonts ${(sum(/\.woff2$/) / 1024).toFixed(0)} KiB`);
+console.log(`check ok: ${files.length} files (${engPages.length} engineering, ${archPages.length} architecture, ${ccPages.length} clean-code, ${briefPages.length} briefing pages, ${esPages.length} eventstorming pages, ${onbPages.length} onboarding pages), html ${(sum(/\.html$/) / 1024).toFixed(0)} KiB, css ${(sum(/\.css$/) / 1024).toFixed(0)} KiB, js ${(sum(/\.js$/) / 1024).toFixed(0)} KiB, fonts ${(sum(/\.woff2$/) / 1024).toFixed(0)} KiB`);

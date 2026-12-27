@@ -1,0 +1,339 @@
+{
+  "lane": "vendor",
+  "title": "Operate a node for the network",
+  "short": "Vendor",
+  "who": "A company that runs a building (a fulfilment centre, an inbound cross-dock or a returns centre) and wants the network to send it work.",
+  "outcome": "Your account exists, your node is registered, profiled and active, and you are polling for purchase orders.",
+  "prerequisites": [
+    "A vendor id you choose and keep: it names you in every later call.",
+    "How long you need to accept or reject a purchase order, between 1 and 24 hours.",
+    "For each building: your own code for it, its type, time zone, postal code and country.",
+    "Opening hours, handling time, daily cutoffs and a throughput cap for each building.",
+    "A client that sends an Idempotency-Key on every write and can poll."
+  ],
+  "steps": [
+    {
+      "id": "V1",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "Open the vendor account",
+      "why": "The account is the identity every vendor call is checked against. It is created active; there is no review step.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "onboardVendor",
+          "example": {
+            "vendorId": "vendor-acme",
+            "name": "Acme Fulfilment",
+            "ackWindowMinutes": 120
+          }
+        }
+      ],
+      "tips": [
+        "You do not make this call. A network partner manager makes it for you with the vendor id you agreed on.",
+        "Asking again for a vendor id that exists returns the existing account unchanged."
+      ],
+      "keep": "vendorId"
+    },
+    {
+      "id": "V2",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "Read the account back",
+      "why": "Confirms the account and the acknowledgement window the network recorded.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "getVendor"
+        }
+      ],
+      "tips": []
+    },
+    {
+      "id": "V3",
+      "phase": "register",
+      "actor": "vendor",
+      "title": "Find your region",
+      "why": "A node belongs to one region of the network, and the registration must name it.",
+      "calls": [
+        {
+          "context": "node-topology",
+          "operationId": "listRegions"
+        }
+      ],
+      "tips": [
+        "Regions are defined by the network. If the list is empty, no node can be registered yet."
+      ],
+      "keep": "regionId"
+    },
+    {
+      "id": "V4",
+      "phase": "register",
+      "actor": "vendor",
+      "title": "Register a node",
+      "why": "Tells the network a building exists. The answer is a receipt, not the node: the registration is processed in the background.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "registerVendorNode",
+          "example": {
+            "vendorId": "vendor-acme",
+            "vendorNodeCode": "FC-AUSTIN-1",
+            "nodeType": "FULFILLMENT_CENTER",
+            "regionId": "region-d8cb918b-b69c-4185-b3f1-b7d8b6997fc6",
+            "timezone": "America/Chicago",
+            "postalCode": "78701",
+            "countryCode": "US"
+          }
+        }
+      ],
+      "tips": [
+        "The node type decides what the building can do. Only a fulfilment centre and an inbound cross-dock can receive seller cartons; a returns centre cannot.",
+        "The postal code is the building's own location, never a customer address."
+      ],
+      "keep": "transactionId"
+    },
+    {
+      "id": "V5",
+      "phase": "register",
+      "actor": "vendor",
+      "title": "Wait for the registration to be processed",
+      "why": "Every asynchronous vendor write takes effect only when its transaction reports SUCCESS. The processed registration carries the new node id.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "getTransaction",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        }
+      ],
+      "tips": [
+        "Poll until the status is SUCCESS or FAILED. A failed transaction lists why in its errors."
+      ],
+      "keep": "nodeId"
+    },
+    {
+      "id": "V6",
+      "phase": "register",
+      "actor": "vendor",
+      "title": "Declare the operational profile",
+      "why": "Opening hours, handling time, cutoffs and throughput are what the network uses to decide what your node can be promised. A node without a complete profile cannot be activated.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "declareNodeProfile",
+          "example": {
+            "vendorId": "vendor-acme",
+            "profileRevision": 1,
+            "timezone": "America/Chicago",
+            "operatingHoursByDay": {
+              "monday": {
+                "start": "06:00",
+                "end": "22:00"
+              },
+              "tuesday": {
+                "start": "06:00",
+                "end": "22:00"
+              },
+              "wednesday": {
+                "start": "06:00",
+                "end": "22:00"
+              },
+              "thursday": {
+                "start": "06:00",
+                "end": "22:00"
+              },
+              "friday": {
+                "start": "06:00",
+                "end": "22:00"
+              }
+            },
+            "handlingTimeMinutes": 60,
+            "cutoffs": [
+              {
+                "localTime": "11:00"
+              }
+            ],
+            "throughputCap": {
+              "value": 400,
+              "timeUnit": "HOUR",
+              "unit": "ORDER"
+            }
+          }
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "getTransaction",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        }
+      ],
+      "tips": [
+        "The profile is versioned: each new declaration must carry a higher revision than the last.",
+        "A weekday you leave out is a closed day.",
+        "This route carries no inbound carton limits. A node with no declared limits receives cartons unchecked."
+      ]
+    },
+    {
+      "id": "V7",
+      "phase": "register",
+      "actor": "network-operator",
+      "title": "Activation",
+      "why": "A registered node takes no work until the network activates it.",
+      "calls": [
+        {
+          "context": "node-topology",
+          "operationId": "activateNode"
+        }
+      ],
+      "tips": [
+        "You do not make this call. The network operator activates the node once its profile is complete."
+      ]
+    },
+    {
+      "id": "V8",
+      "phase": "register",
+      "actor": "vendor",
+      "title": "Confirm the node is active",
+      "why": "Your own view of the node follows the network's events, so it turns active a moment after the activation.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "getNode",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "listVendorNodes",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        }
+      ],
+      "tips": []
+    },
+    {
+      "id": "V9",
+      "phase": "first-use",
+      "actor": "vendor",
+      "title": "Send the first inventory feed",
+      "why": "Says how many units of each listing your node can offer. Until a feed arrives the network has no quantity to sell from your node.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "submitInventory",
+          "example": {
+            "vendorId": "vendor-acme",
+            "nodeId": "node-9e127c20-e6e6-48b6-945c-568476cc9520",
+            "fullUpdate": false,
+            "asOf": "2026-12-27T18:56:05Z",
+            "lines": [
+              {
+                "listingId": "lst-bb50d899-07f2-4c08-8e55-97c7311d81be",
+                "availableQty": 24,
+                "basis": "PHYSICAL"
+              }
+            ]
+          }
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "getTransaction",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        }
+      ],
+      "tips": [
+        "A feed names listings, and listings are created by the network. Ask for the listing ids of the items your node carries.",
+        "A full update is the complete truth for the node; a partial one changes only the lines it names."
+      ]
+    },
+    {
+      "id": "V10",
+      "phase": "operate",
+      "actor": "vendor",
+      "title": "Run the daily loop",
+      "why": "From here on the work arrives by polling. Nothing is pushed to you.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "pollPurchaseOrders",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "submitAcknowledgement"
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "requestLabel"
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "submitShipmentConfirmation"
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "pollInboundShipments",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "submitInboundReceipt"
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "pollReturnAdvices",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "submitReturnOutcome"
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "getScorecard",
+          "query": {
+            "vendorId": "vendor-acme"
+          }
+        }
+      ],
+      "tips": [
+        "A purchase order can be delivered more than once: treat the purchase order number as the identity.",
+        "Acknowledge once, for the whole order, before the deadline on the order. There is no partial acceptance.",
+        "A label is issued only for an accepted order, and a shipment is confirmed only with a label for every package."
+      ]
+    },
+    {
+      "id": "V11",
+      "phase": "lifecycle",
+      "actor": "partner-manager",
+      "title": "Suspension and reinstatement",
+      "why": "A suspended vendor's writes are refused until the account is reinstated.",
+      "calls": [
+        {
+          "context": "vendor-connectivity",
+          "operationId": "suspendVendor"
+        },
+        {
+          "context": "vendor-connectivity",
+          "operationId": "reinstateVendor"
+        }
+      ],
+      "tips": [
+        "These are the network's calls, listed so you know what a refusal of type vendor-suspended means."
+      ]
+    }
+  ]
+}

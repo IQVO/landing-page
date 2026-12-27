@@ -1,0 +1,323 @@
+{
+  "lane": "seller",
+  "title": "Store your stock in the network",
+  "short": "Seller",
+  "who": "A company that owns products and wants the network to hold them and ship them.",
+  "outcome": "Your account exists and your first cartons are labelled, shipped and visible to the node that will receive them.",
+  "prerequisites": [
+    "A seller id you choose and keep: it names you in every later call.",
+    "A 14-digit GTIN for each pack level you ship (the each and the case), with a valid GS1 check digit.",
+    "Unit dimensions and weight of each product, so the network can create the catalogue item.",
+    "Carton weight and dimensions for what you will send.",
+    "An active node that can receive. In a new network that means a vendor has finished the vendor steps first."
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "Open the seller account",
+      "why": "The account is the identity every seller call is checked against. It is created active; there is no review step.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "onboardSeller",
+          "example": {
+            "sellerId": "seller-77",
+            "name": "Acme Goods"
+          }
+        }
+      ],
+      "tips": [
+        "You do not make this call. A network partner manager makes it for you with the seller id you agreed on.",
+        "A seller id that already exists is refused."
+      ],
+      "keep": "sellerId"
+    },
+    {
+      "id": "S2",
+      "phase": "prepare",
+      "actor": "seller",
+      "title": "Find a node that can receive",
+      "why": "An inbound plan names one destination node, and the node must be active and able to take inbound.",
+      "calls": [
+        {
+          "context": "node-topology",
+          "operationId": "listNodes",
+          "query": {
+            "status": "ACTIVE",
+            "type": "FULFILLMENT_CENTER"
+          }
+        }
+      ],
+      "tips": [
+        "Read the capabilities of each node: only nodes with inbound set to true can be a destination.",
+        "An empty list means no vendor node is active yet."
+      ],
+      "keep": "nodeId"
+    },
+    {
+      "id": "S3",
+      "phase": "prepare",
+      "actor": "network-merchandising",
+      "title": "Your items enter the catalogue",
+      "why": "The network owns the catalogue. Your plan is refused until the item and its pack levels exist, because the case quantity is checked against the case GTIN.",
+      "calls": [
+        {
+          "context": "offer-availability",
+          "operationId": "createCatalogItem",
+          "example": {
+            "title": "Acme widget",
+            "lengthMm": 100,
+            "widthMm": 80,
+            "heightMm": 60,
+            "weightG": 400,
+            "hazmat": false,
+            "fragile": false
+          }
+        },
+        {
+          "context": "offer-availability",
+          "operationId": "declarePackLevel",
+          "example": {
+            "gtin": "00614141000036",
+            "unitsPerPack": 1
+          },
+          "note": "The each."
+        },
+        {
+          "context": "offer-availability",
+          "operationId": "declarePackLevel",
+          "example": {
+            "gtin": "10614141000033",
+            "childGtin": "00614141000036",
+            "unitsPerPack": 12
+          },
+          "note": "The case of twelve."
+        },
+        {
+          "context": "offer-availability",
+          "operationId": "createListing",
+          "example": {
+            "catalogItemId": "item-e75203c8-46b9-4ad1-a7d1-8182131b0907",
+            "nodeId": "node-9e127c20-e6e6-48b6-945c-568476cc9520",
+            "ownerRef": "seller-77"
+          }
+        }
+      ],
+      "tips": [
+        "You do not make these calls. Network merchandising makes them from the product data you supply.",
+        "The listing names you as the owner of the stock on that node."
+      ]
+    },
+    {
+      "id": "S4",
+      "phase": "prepare",
+      "actor": "seller",
+      "title": "Look your items up",
+      "why": "Plan lines name the catalogue item id and the GTIN exactly as the catalogue holds them.",
+      "calls": [
+        {
+          "context": "offer-availability",
+          "operationId": "browseCatalog",
+          "query": {
+            "limit": "50"
+          }
+        },
+        {
+          "context": "offer-availability",
+          "operationId": "getCatalogItem"
+        }
+      ],
+      "tips": [
+        "The catalogue is read page by page. There is no search by GTIN."
+      ],
+      "keep": "catalogItemId"
+    },
+    {
+      "id": "S5",
+      "phase": "first-use",
+      "actor": "seller",
+      "title": "Declare an inbound plan",
+      "why": "Says what you will send, to which node, and whether cartons are case-packed. Quantities are always in eaches.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "createInboundPlan",
+          "example": {
+            "sellerId": "seller-77",
+            "destinationNodeId": "node-9e127c20-e6e6-48b6-945c-568476cc9520",
+            "packingOption": "CASE_PACKED",
+            "lines": [
+              {
+                "catalogItemId": "item-e75203c8-46b9-4ad1-a7d1-8182131b0907",
+                "gtin": "10614141000033",
+                "qtyEaches": 24,
+                "unitVolumeDm3": 1
+              }
+            ]
+          }
+        }
+      ],
+      "tips": [
+        "For case-packed plans each line quantity must be a whole number of cases.",
+        "A node or pack level created seconds ago may not have reached this service yet. A refusal of type node-cannot-receive or case-qty-mismatches-gtin right after set-up is worth one retry."
+      ],
+      "keep": "planId"
+    },
+    {
+      "id": "S6",
+      "phase": "first-use",
+      "actor": "seller",
+      "title": "Optional: review the placement options",
+      "why": "Shows where the network would rather have the stock, next to the destination you picked.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "getInboundPlanPlacementOptions"
+        },
+        {
+          "context": "seller-inbound",
+          "operationId": "confirmInboundPlanPlacement"
+        }
+      ],
+      "tips": [
+        "Only a draft plan has options. Skipping this step keeps the destination you chose.",
+        "The feature is off by default. Where it is off, both calls answer not-found."
+      ]
+    },
+    {
+      "id": "S7",
+      "phase": "first-use",
+      "actor": "seller",
+      "title": "Confirm the plan",
+      "why": "A confirmed plan is the commitment the shipment is checked against.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "confirmInboundPlan"
+        }
+      ],
+      "tips": []
+    },
+    {
+      "id": "S8",
+      "phase": "first-use",
+      "actor": "seller",
+      "title": "Open a shipment and add the cartons",
+      "why": "Each carton carries an SSCC and its contents. The cartons must add up to the confirmed plan.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "createInboundShipment"
+        },
+        {
+          "context": "seller-inbound",
+          "operationId": "addCarton",
+          "example": {
+            "kind": "HOMOGENEOUS_CASE",
+            "contents": [
+              {
+                "catalogItemId": "item-e75203c8-46b9-4ad1-a7d1-8182131b0907",
+                "gtin": "10614141000033",
+                "qtyEaches": 12
+              }
+            ],
+            "grossWeightG": 5200,
+            "dimsMm": {
+              "l": 400,
+              "w": 300,
+              "h": 200
+            }
+          }
+        }
+      ],
+      "tips": [
+        "Leave the SSCC out and the network issues one and returns it.",
+        "Add one carton per call. Two cartons of twelve satisfy a plan line of twenty-four."
+      ],
+      "keep": "shipmentId"
+    },
+    {
+      "id": "S9",
+      "phase": "first-use",
+      "actor": "seller",
+      "title": "Label the shipment",
+      "why": "Labelling is refused until the cartons match the plan. The read returns the label data for each carton.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "labelInboundShipment"
+        },
+        {
+          "context": "seller-inbound",
+          "operationId": "getShipmentLabels"
+        }
+      ],
+      "tips": [
+        "You get label data (the SSCC, the GS1-128 string, a readable line). Printing the label is yours to do."
+      ]
+    },
+    {
+      "id": "S10",
+      "phase": "first-use",
+      "actor": "seller",
+      "title": "Ship",
+      "why": "Marks the cartons as on their way. From this moment the receiving vendor sees the shipment.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "shipInboundShipment"
+        }
+      ],
+      "tips": []
+    },
+    {
+      "id": "S11",
+      "phase": "operate",
+      "actor": "seller",
+      "title": "Follow up",
+      "why": "The shipment closes when the vendor reports what arrived. The scorecard and the capacity read tell you how you are doing.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "getInboundShipment"
+        },
+        {
+          "context": "seller-inbound",
+          "operationId": "getSellerScorecard",
+          "query": {
+            "window": "30d"
+          }
+        },
+        {
+          "context": "seller-inbound",
+          "operationId": "getSellerCapacityAllocations"
+        }
+      ],
+      "tips": [
+        "The scorecard is informational. It suspends nothing."
+      ]
+    },
+    {
+      "id": "S12",
+      "phase": "lifecycle",
+      "actor": "partner-manager",
+      "title": "Suspension and reinstatement",
+      "why": "A suspended seller creates no plan, shipment or carton until the account is reinstated.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "suspendSeller"
+        },
+        {
+          "context": "seller-inbound",
+          "operationId": "reinstateSeller"
+        }
+      ],
+      "tips": [
+        "These are the network's calls, listed so you know what a refusal of type seller-suspended means."
+      ]
+    }
+  ]
+}

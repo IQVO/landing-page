@@ -1,0 +1,4697 @@
+{
+ "generatedAt": "2026-12-27T19:07:37.016Z",
+ "gateway": "http://localhost:8000",
+ "verified": {
+  "at": "2026-12-27T18:56:07Z",
+  "scope": "Builds of origin/develop of the four services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway.",
+  "operations": 31
+ },
+ "counts": {
+  "operations": 42,
+  "verified": 30,
+  "contexts": 4,
+  "steps": {
+   "vendor": 11,
+   "seller": 12
+  },
+  "registrationSteps": {
+   "vendor": 8,
+   "seller": 1
+  },
+  "registrationByPartner": {
+   "vendor": 5,
+   "seller": 0
+  },
+  "gaps": 8
+ },
+ "actors": {
+  "seller": [
+   "You, the seller",
+   "Your own system makes this call."
+  ],
+  "vendor": [
+   "You, the vendor",
+   "Your own system makes this call."
+  ],
+  "partner-manager": [
+   "Network partner manager",
+   "The network makes this call for you."
+  ],
+  "network-operator": [
+   "Network operator",
+   "The network makes this call."
+  ],
+  "network-merchandising": [
+   "Network merchandising",
+   "The network makes this call from the data you supply."
+  ]
+ },
+ "phases": {
+  "register": "Registration",
+  "prepare": "Before the first shipment",
+  "first-use": "First use",
+  "operate": "Day to day",
+  "lifecycle": "Account lifecycle"
+ },
+ "glossary": [
+  [
+   "Seller",
+   "A company that owns products and sends them into the network to be stored and shipped."
+  ],
+  [
+   "Vendor",
+   "A company that operates one or more nodes and does the physical work the network asks for."
+  ],
+  [
+   "Node",
+   "A building in the network: a fulfilment centre, a cross-dock, a returns centre."
+  ],
+  [
+   "Region",
+   "A group of nodes the network plans together. Every node belongs to one."
+  ],
+  [
+   "Operational profile",
+   "A node's opening hours, handling time, cutoffs and throughput cap."
+  ],
+  [
+   "Catalogue item",
+   "The network's record of a product, with its dimensions and pack levels."
+  ],
+  [
+   "Pack level",
+   "How a product is packed: each, inner, case or pallet. Each level has its own GTIN."
+  ],
+  [
+   "Listing",
+   "One catalogue item on one node, with the quantity available there and who owns the stock."
+  ],
+  [
+   "Inbound plan",
+   "A seller's statement of what it will send to one node."
+  ],
+  [
+   "Inbound shipment",
+   "The cartons sent against a confirmed plan."
+  ],
+  [
+   "Each",
+   "One sellable unit. Every quantity in these APIs is counted in eaches."
+  ],
+  [
+   "GTIN",
+   "The GS1 number that identifies a pack level. The seller API takes it in its 14-digit form."
+  ],
+  [
+   "SSCC",
+   "The 18-digit GS1 number that identifies one carton or pallet."
+  ],
+  [
+   "Transaction",
+   "The receipt of an asynchronous vendor write. The write counts only when the transaction succeeds."
+  ],
+  [
+   "Purchase order",
+   "The network's request that a vendor node ship something."
+  ],
+  [
+   "Idempotency key",
+   "A value you send with a write so that a retry is not applied twice."
+  ]
+ ],
+ "gaps": [
+  {
+   "id": "G1",
+   "usual": "A company registers itself through a sign-up flow.",
+   "here": "Both registration calls are made by a network partner manager.",
+   "means": "You cannot register yourself. Each step on these pages says who makes the call."
+  },
+  {
+   "id": "G2",
+   "usual": "An application is reviewed and then approved or rejected.",
+   "here": "Accounts are created active. There is no application and no review state.",
+   "means": "There is no request status to check."
+  },
+  {
+   "id": "G3",
+   "usual": "A developer account, an application, client credentials, tokens and roles.",
+   "here": "No authentication on any endpoint, by decision of this study. The caller names itself in the request.",
+   "means": "There is no credentials step. The vendor and seller ids are consistency checks, not security."
+  },
+  {
+   "id": "G4",
+   "usual": "A hosted sandbox and regional production endpoints.",
+   "here": "No public API host. The gateway runs on the study's local cluster.",
+   "means": "The examples use the local gateway address. Trying them means running the fleet yourself."
+  },
+  {
+   "id": "G5",
+   "usual": "Client libraries in several languages.",
+   "here": "OpenAPI documents only.",
+   "means": "Generate a client from the specification, or call the endpoints directly."
+  },
+  {
+   "id": "G6",
+   "usual": "Notifications pushed to the partner.",
+   "here": "The vendor polls. Events stay on the network's internal stream.",
+   "means": "Build a poller, not a webhook receiver."
+  },
+  {
+   "id": "G7",
+   "usual": "A published rate limit for every operation.",
+   "here": "One documented limit, on the vendor endpoints.",
+   "means": "Back off when you are told to; expect no rate-limit headers elsewhere."
+  },
+  {
+   "id": "G8",
+   "usual": "A seller creates its own listings and can search the catalogue by product identifier.",
+   "here": "Network merchandising creates catalogue items and listings. Sellers read the catalogue page by page.",
+   "means": "Supply your product data to the network and wait for the items to appear before you plan a shipment."
+  }
+ ],
+ "conventions": [
+  {
+   "id": "idempotency",
+   "title": "Writes carry an Idempotency-Key",
+   "body": "Send a fresh value (a UUID is fine) in the Idempotency-Key header of a write, and send the same value again when you retry. A repeat of a finished request replays the first answer instead of applying the write twice. Leaving the header out is refused, and so is reusing a key for a different request. The table below counts the writes that take the key in each service; a write that takes none is a PUT that is safe to repeat as it is."
+  },
+  {
+   "id": "errors",
+   "title": "Errors are problem documents",
+   "body": "A refusal comes back as application/problem+json with a type, a title, a status and a detail. The type is a short stable name, for example not-found, validation-failed, illegal-transition or concurrent-update. Branch on the type, not on the text."
+  },
+  {
+   "id": "async",
+   "title": "Vendor writes are asynchronous",
+   "body": "Most vendor writes answer 202 with a transactionId and are processed in the background. The write has happened only when the transaction reads SUCCESS. A FAILED transaction lists the reasons, including refusals from the service the write was relayed to."
+  },
+  {
+   "id": "identity",
+   "title": "You name yourself in every call",
+   "body": "There is no authentication. A vendor puts its vendorId in the body of each write and in the query of each read; a seller puts its sellerId in the body. The service checks that what you touch belongs to that id. This is a consistency check, not a security control."
+  },
+  {
+   "id": "paging",
+   "title": "Lists are read page by page",
+   "body": "A list answers with items and, when there is more, a nextCursor. Pass it back as cursor to get the next page."
+  },
+  {
+   "id": "units",
+   "title": "Quantities and identifiers",
+   "body": "Quantities are in eaches. The seller API takes a GTIN in its 14-digit form and an SSCC has 18 digits; each ends in a GS1 check digit that is verified."
+  },
+  {
+   "id": "strict",
+   "title": "Bodies are read strictly",
+   "body": "An unknown field, malformed JSON or a missing body is refused. Send exactly the fields the reference lists."
+  },
+  {
+   "id": "eventual",
+   "title": "Services learn about each other a moment later",
+   "body": "The four services share facts through events, not calls. A node activated or a pack level declared a second ago may not be known to the next service yet, so a refusal immediately after set-up can pass on a retry."
+  }
+ ],
+ "contexts": {
+  "seller-inbound": {
+   "title": "Seller Inbound API",
+   "purpose": "The seller front door: accounts, inbound plans, shipments, cartons and labels.",
+   "prefix": "/api/seller-inbound",
+   "revision": "5493499",
+   "operations": 32,
+   "used": 15,
+   "writes": 16,
+   "writesWithKey": 16,
+   "asyncWrites": 0,
+   "rateLimited": 0,
+   "authenticated": false
+  },
+  "vendor-connectivity": {
+   "title": "Vendor Connectivity API",
+   "purpose": "The vendor front door: accounts, nodes, purchase orders, inventory, receipts and returns.",
+   "prefix": "/api/vendor-connectivity",
+   "revision": "3cf7782",
+   "operations": 22,
+   "used": 19,
+   "writes": 11,
+   "writesWithKey": 11,
+   "asyncWrites": 7,
+   "rateLimited": 18,
+   "authenticated": false
+  },
+  "node-topology": {
+   "title": "Node Topology API",
+   "purpose": "The map of the network: regions, nodes and their status.",
+   "prefix": "/api/node-topology",
+   "revision": "560dea7",
+   "operations": 22,
+   "used": 3,
+   "writes": 14,
+   "writesWithKey": 14,
+   "asyncWrites": 0,
+   "rateLimited": 0,
+   "authenticated": false
+  },
+  "offer-availability": {
+   "title": "Offer & Availability API",
+   "purpose": "The catalogue, the listings and what each node can offer.",
+   "prefix": "/api/offer-availability",
+   "revision": "ab828b2",
+   "operations": 10,
+   "used": 5,
+   "writes": 6,
+   "writesWithKey": 5,
+   "asyncWrites": 0,
+   "rateLimited": 0,
+   "authenticated": false
+  }
+ },
+ "lanes": {
+  "vendor": {
+   "lane": "vendor",
+   "title": "Operate a node for the network",
+   "short": "Vendor",
+   "who": "A company that runs a building (a fulfilment centre, an inbound cross-dock or a returns centre) and wants the network to send it work.",
+   "outcome": "Your account exists, your node is registered, profiled and active, and you are polling for purchase orders.",
+   "prerequisites": [
+    "A vendor id you choose and keep: it names you in every later call.",
+    "How long you need to accept or reject a purchase order, between 1 and 24 hours.",
+    "For each building: your own code for it, its type, time zone, postal code and country.",
+    "Opening hours, handling time, daily cutoffs and a throughput cap for each building.",
+    "A client that sends an Idempotency-Key on every write and can poll."
+   ],
+   "steps": [
+    {
+     "id": "V1",
+     "title": "Open the vendor account",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "The account is the identity every vendor call is checked against. It is created active; there is no review step.",
+     "tips": [
+      "You do not make this call. A network partner manager makes it for you with the vendor id you agreed on.",
+      "Asking again for a vendor id that exists returns the existing account unchanged."
+     ],
+     "keep": "vendorId",
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "onboardVendor",
+       "method": "POST",
+       "path": "/vendors",
+       "url": "/api/vendor-connectivity/vendors",
+       "summary": "Onboard a vendor (OnboardVendor)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "name",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "ackWindowMinutes",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Between 1h and 24h (`ErrAckWindowOutOfRange`)."
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The vendor account already existed; returned unchanged."
+        },
+        {
+         "status": 201,
+         "text": "The vendor account, ACTIVE."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200,
+        201
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/onboard-vendor",
+       "example": {
+        "vendorId": "vendor-acme",
+        "name": "Acme Fulfilment",
+        "ackWindowMinutes": 120
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      }
+     ]
+    },
+    {
+     "id": "V2",
+     "title": "Read the account back",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "Confirms the account and the acknowledgement window the network recorded.",
+     "tips": [],
+     "keep": null,
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "getVendor",
+       "method": "GET",
+       "path": "/vendors/{vendorId}",
+       "url": "/api/vendor-connectivity/vendors/{vendorId}",
+       "summary": "Get a vendor account (GetVendor)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "path",
+         "required": true,
+         "text": "The vendor account id."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The vendor account."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/get-vendor",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V3",
+     "title": "Find your region",
+     "phase": "register",
+     "actor": "vendor",
+     "why": "A node belongs to one region of the network, and the registration must name it.",
+     "tips": [
+      "Regions are defined by the network. If the list is empty, no node can be registered yet."
+     ],
+     "keep": "regionId",
+     "calls": [
+      {
+       "context": "node-topology",
+       "operationId": "listRegions",
+       "method": "GET",
+       "path": "/regions",
+       "url": "/api/node-topology/regions",
+       "summary": "List regions (ListRegions)",
+       "params": [
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque keyset cursor taken from nextCursor of the previous page; repeat the filters on every page."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of regions."
+        },
+        {
+         "status": 400,
+         "text": "invalid-limit, invalid-cursor, unknown-query-parameter (a query parameter the collection does not declare, including the retired after, from, offset and nextToken), or m…"
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/node-topology/list-regions",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V4",
+     "title": "Register a node",
+     "phase": "register",
+     "actor": "vendor",
+     "why": "Tells the network a building exists. The answer is a receipt, not the node: the registration is processed in the background.",
+     "tips": [
+      "The node type decides what the building can do. Only a fulfilment centre and an inbound cross-dock can receive seller cartons; a returns centre cannot.",
+      "The postal code is the building's own location, never a customer address."
+     ],
+     "keep": "transactionId",
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "registerVendorNode",
+       "method": "POST",
+       "path": "/vendor/nodes",
+       "url": "/api/vendor-connectivity/vendor/nodes",
+       "summary": "Register a vendor node (RegisterVendorNode)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "vendorNodeCode",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "The vendor's own code for the node, unique per vendor."
+        },
+        {
+         "name": "nodeType",
+         "required": true,
+         "type": "string",
+         "enum": [
+          "FULFILLMENT_CENTER",
+          "INBOUND_CROSS_DOCK",
+          "RETURNS_CENTER"
+         ],
+         "pattern": null,
+         "text": "Node types a vendor may register."
+        },
+        {
+         "name": "subtype",
+         "required": false,
+         "type": "string",
+         "enum": [
+          "SORTABLE",
+          "NON_SORTABLE",
+          "XL",
+          "SOFT_LINES",
+          "SUB_SAME_DAY",
+          "FRESH",
+          "MICRO"
+         ],
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "regionId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "timezone",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "postalCode",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "The node's own location (a building), not a customer address."
+        },
+        {
+         "name": "countryCode",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Z]{2}$",
+         "text": "ISO 3166-1 alpha-2."
+        },
+        {
+         "name": "lat",
+         "required": false,
+         "type": "number",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "lon",
+         "required": false,
+         "type": "number",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/register-vendor-node",
+       "example": {
+        "vendorId": "vendor-acme",
+        "vendorNodeCode": "FC-AUSTIN-1",
+        "nodeType": "FULFILLMENT_CENTER",
+        "regionId": "region-d8cb918b-b69c-4185-b3f1-b7d8b6997fc6",
+        "timezone": "America/Chicago",
+        "postalCode": "78701",
+        "countryCode": "US"
+       },
+       "query": null,
+       "note": null,
+       "verified": 202
+      }
+     ]
+    },
+    {
+     "id": "V5",
+     "title": "Wait for the registration to be processed",
+     "phase": "register",
+     "actor": "vendor",
+     "why": "Every asynchronous vendor write takes effect only when its transaction reports SUCCESS. The processed registration carries the new node id.",
+     "tips": [
+      "Poll until the status is SUCCESS or FAILED. A failed transaction lists why in its errors."
+     ],
+     "keep": "nodeId",
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "getTransaction",
+       "method": "GET",
+       "path": "/vendor/transactions/{transactionId}",
+       "url": "/api/vendor-connectivity/vendor/transactions/{transactionId}",
+       "summary": "Get the outcome of an asynchronous write (GetTransaction)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "transactionId",
+         "in": "path",
+         "required": true,
+         "text": "The id returned by the `202` of the write."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The transaction and, once processed, its outcome."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/get-transaction",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V6",
+     "title": "Declare the operational profile",
+     "phase": "register",
+     "actor": "vendor",
+     "why": "Opening hours, handling time, cutoffs and throughput are what the network uses to decide what your node can be promised. A node without a complete profile cannot be activated.",
+     "tips": [
+      "The profile is versioned: each new declaration must carry a higher revision than the last.",
+      "A weekday you leave out is a closed day.",
+      "This route carries no inbound carton limits. A node with no declared limits receives cartons unchecked."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "declareNodeProfile",
+       "method": "PUT",
+       "path": "/vendor/nodes/{nodeId}/profile",
+       "url": "/api/vendor-connectivity/vendor/nodes/{nodeId}/profile",
+       "summary": "Declare the node's operational profile (DeclareNodeProfile)",
+       "params": [
+        {
+         "name": "nodeId",
+         "in": "path",
+         "required": true,
+         "text": "The network's id of the vendor node."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "profileRevision",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Strictly increases per node."
+        },
+        {
+         "name": "timezone",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "IANA time zone."
+        },
+        {
+         "name": "operatingHoursByDay",
+         "required": true,
+         "type": "object",
+         "enum": null,
+         "pattern": null,
+         "text": "Per weekday, the local opening hours."
+        },
+        {
+         "name": "holidays",
+         "required": false,
+         "type": "array of string",
+         "enum": null,
+         "pattern": null,
+         "text": "ISO dates on which the node is closed all day."
+        },
+        {
+         "name": "handlingTimeMinutes",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "cutoffs",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "throughputCap",
+         "required": true,
+         "type": "object",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "sortDwellMinutes",
+         "required": false,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/declare-node-profile",
+       "example": {
+        "vendorId": "vendor-acme",
+        "profileRevision": 1,
+        "timezone": "America/Chicago",
+        "operatingHoursByDay": {
+         "monday": {
+          "start": "06:00",
+          "end": "22:00"
+         },
+         "tuesday": {
+          "start": "06:00",
+          "end": "22:00"
+         },
+         "wednesday": {
+          "start": "06:00",
+          "end": "22:00"
+         },
+         "thursday": {
+          "start": "06:00",
+          "end": "22:00"
+         },
+         "friday": {
+          "start": "06:00",
+          "end": "22:00"
+         }
+        },
+        "handlingTimeMinutes": 60,
+        "cutoffs": [
+         {
+          "localTime": "11:00"
+         }
+        ],
+        "throughputCap": {
+         "value": 400,
+         "timeUnit": "HOUR",
+         "unit": "ORDER"
+        }
+       },
+       "query": null,
+       "note": null,
+       "verified": 202
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "getTransaction",
+       "method": "GET",
+       "path": "/vendor/transactions/{transactionId}",
+       "url": "/api/vendor-connectivity/vendor/transactions/{transactionId}",
+       "summary": "Get the outcome of an asynchronous write (GetTransaction)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "transactionId",
+         "in": "path",
+         "required": true,
+         "text": "The id returned by the `202` of the write."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The transaction and, once processed, its outcome."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/get-transaction",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V7",
+     "title": "Activation",
+     "phase": "register",
+     "actor": "network-operator",
+     "why": "A registered node takes no work until the network activates it.",
+     "tips": [
+      "You do not make this call. The network operator activates the node once its profile is complete."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "node-topology",
+       "operationId": "activateNode",
+       "method": "POST",
+       "path": "/nodes/{nodeId}/activations",
+       "url": "/api/node-topology/nodes/{nodeId}/activations",
+       "summary": "Activate a node (ActivateNode)",
+       "params": [
+        {
+         "name": "nodeId",
+         "in": "path",
+         "required": true,
+         "text": ""
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key (1-128 printable ASCII characters), one per logical submit; a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "Node is ACTIVE."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required (no Idempotency-Key header), idempotency-key-invalid (not 1-128 printable ASCII characters), malformed-request-body (invalid JSON, an empty body…"
+        },
+        {
+         "status": 404,
+         "text": "not-found (ErrNotFound): an unknown nodeId in the path or body."
+        },
+        {
+         "status": 409,
+         "text": "incomplete-operational-profile (ErrIncompleteOperationalProfile), node-retired (ErrNodeRetired), illegal-transition (ErrIllegalTransition), or concurrent-update (ErrConc…"
+        },
+        {
+         "status": 413,
+         "text": "request-body-too-large (the request body is larger than 64 KiB)."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/node-topology/activate-node",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V8",
+     "title": "Confirm the node is active",
+     "phase": "register",
+     "actor": "vendor",
+     "why": "Your own view of the node follows the network's events, so it turns active a moment after the activation.",
+     "tips": [],
+     "keep": null,
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "getNode",
+       "method": "GET",
+       "path": "/vendor/nodes/{nodeId}",
+       "url": "/api/vendor-connectivity/vendor/nodes/{nodeId}",
+       "summary": "Get one of the vendor's nodes (GetNode)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "nodeId",
+         "in": "path",
+         "required": true,
+         "text": "The network's id of the vendor node."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The node as the network knows it."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/get-node",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "listVendorNodes",
+       "method": "GET",
+       "path": "/vendor/nodes",
+       "url": "/api/vendor-connectivity/vendor/nodes",
+       "summary": "List the vendor's nodes (ListVendorNodes)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque continuation token (`nextCursor` of the previous page)."
+        },
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of the vendor's nodes."
+        },
+        {
+         "status": 400,
+         "text": "The paging query is refused."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/list-vendor-nodes",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V9",
+     "title": "Send the first inventory feed",
+     "phase": "first-use",
+     "actor": "vendor",
+     "why": "Says how many units of each listing your node can offer. Until a feed arrives the network has no quantity to sell from your node.",
+     "tips": [
+      "A feed names listings, and listings are created by the network. Ask for the listing ids of the items your node carries.",
+      "A full update is the complete truth for the node; a partial one changes only the lines it names."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "submitInventory",
+       "method": "POST",
+       "path": "/vendor/inventory",
+       "url": "/api/vendor-connectivity/vendor/inventory",
+       "summary": "Submit an inventory feed for one node (SubmitInventory)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "nodeId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "fullUpdate",
+         "required": true,
+         "type": "boolean",
+         "enum": null,
+         "pattern": null,
+         "text": "When true, every listing of the node omitted here becomes zero."
+        },
+        {
+         "name": "asOf",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "lines",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": "At most 5000 lines; each `listingId` at most once."
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/submit-inventory",
+       "example": {
+        "vendorId": "vendor-acme",
+        "nodeId": "node-9e127c20-e6e6-48b6-945c-568476cc9520",
+        "fullUpdate": false,
+        "asOf": "2026-12-27T18:56:05Z",
+        "lines": [
+         {
+          "listingId": "lst-bb50d899-07f2-4c08-8e55-97c7311d81be",
+          "availableQty": 24,
+          "basis": "PHYSICAL"
+         }
+        ]
+       },
+       "query": null,
+       "note": null,
+       "verified": 202
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "getTransaction",
+       "method": "GET",
+       "path": "/vendor/transactions/{transactionId}",
+       "url": "/api/vendor-connectivity/vendor/transactions/{transactionId}",
+       "summary": "Get the outcome of an asynchronous write (GetTransaction)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "transactionId",
+         "in": "path",
+         "required": true,
+         "text": "The id returned by the `202` of the write."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The transaction and, once processed, its outcome."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/get-transaction",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V10",
+     "title": "Run the daily loop",
+     "phase": "operate",
+     "actor": "vendor",
+     "why": "From here on the work arrives by polling. Nothing is pushed to you.",
+     "tips": [
+      "A purchase order can be delivered more than once: treat the purchase order number as the identity.",
+      "Acknowledge once, for the whole order, before the deadline on the order. There is no partial acceptance.",
+      "A label is issued only for an accepted order, and a shipment is confirmed only with a label for every package."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "pollPurchaseOrders",
+       "method": "GET",
+       "path": "/vendor/purchase-orders",
+       "url": "/api/vendor-connectivity/vendor/purchase-orders",
+       "summary": "Poll purchase orders (PollPurchaseOrders)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "createdAfter",
+         "in": "query",
+         "required": false,
+         "text": "Only purchase orders with `issuedAt` strictly after this instant."
+        },
+        {
+         "name": "nodeId",
+         "in": "query",
+         "required": false,
+         "text": "Only purchase orders for this node."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque continuation token (`nextCursor` of the previous page)."
+        },
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of purchase orders."
+        },
+        {
+         "status": 400,
+         "text": "The paging query is refused."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/poll-purchase-orders",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "submitAcknowledgement",
+       "method": "POST",
+       "path": "/vendor/acknowledgements",
+       "url": "/api/vendor-connectivity/vendor/acknowledgements",
+       "summary": "Acknowledge a purchase order in full (SubmitAcknowledgement)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "poNumber",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "decision",
+         "required": true,
+         "type": "string",
+         "enum": [
+          "ACCEPT",
+          "REJECT"
+         ],
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "reasonCode",
+         "required": false,
+         "type": "value",
+         "enum": null,
+         "pattern": null,
+         "text": "Required when `decision` is `REJECT`; refused (`validation-failed`) when `decision` is `ACCEPT`."
+        },
+        {
+         "name": "lines",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": "Every line of the purchase order, once, with its ordered quantity."
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/submit-acknowledgement",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "requestLabel",
+       "method": "POST",
+       "path": "/vendor/shipping-labels",
+       "url": "/api/vendor-connectivity/vendor/shipping-labels",
+       "summary": "Request labels for an accepted purchase order (RequestLabel)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "poNumber",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "packages",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": "The packages to label, each `packageNo` once."
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One label per requested package."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        },
+        {
+         "status": 502,
+         "text": "A neighbouring context answered with a refusal this context does not translate."
+        },
+        {
+         "status": 503,
+         "text": "A neighbouring context did not answer."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/request-label",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "submitShipmentConfirmation",
+       "method": "POST",
+       "path": "/vendor/shipment-confirmations",
+       "url": "/api/vendor-connectivity/vendor/shipment-confirmations",
+       "summary": "Confirm that a purchase order shipped (SubmitShipmentConfirmation)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "poNumber",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "shippedAt",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "trackingNumbers",
+         "required": true,
+         "type": "array of string",
+         "enum": null,
+         "pattern": null,
+         "text": "One per package; each must belong to a label issued for this purchase order."
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/submit-shipment-confirmation",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "pollInboundShipments",
+       "method": "GET",
+       "path": "/vendor/inbound-shipments",
+       "url": "/api/vendor-connectivity/vendor/inbound-shipments",
+       "summary": "Poll inbound shipments (PollInboundShipments)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "createdAfter",
+         "in": "query",
+         "required": false,
+         "text": "Only shipments with `shippedAt` strictly after this instant."
+        },
+        {
+         "name": "nodeId",
+         "in": "query",
+         "required": false,
+         "text": "Only shipments bound for this node."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque continuation token (`nextCursor` of the previous page)."
+        },
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of inbound shipments."
+        },
+        {
+         "status": 400,
+         "text": "The paging query is refused."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/poll-inbound-shipments",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "submitInboundReceipt",
+       "method": "POST",
+       "path": "/vendor/inbound-receipts",
+       "url": "/api/vendor-connectivity/vendor/inbound-receipts",
+       "summary": "Report an inbound receipt (SubmitInboundReceipt)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "shipmentId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "nodeId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "The destination node of the shipment."
+        },
+        {
+         "name": "receivedAt",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "cartons",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/submit-inbound-receipt",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "pollReturnAdvices",
+       "method": "GET",
+       "path": "/vendor/return-advices",
+       "url": "/api/vendor-connectivity/vendor/return-advices",
+       "summary": "Poll return advices (PollReturnAdvices)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "readyAfter",
+         "in": "query",
+         "required": false,
+         "text": "Only advices with `readyAt` strictly after this instant."
+        },
+        {
+         "name": "nodeId",
+         "in": "query",
+         "required": false,
+         "text": "Only advices addressed to this node."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque continuation token (`nextCursor` of the previous page)."
+        },
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of return advices."
+        },
+        {
+         "status": 400,
+         "text": "The paging query is refused."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/poll-return-advices",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "submitReturnOutcome",
+       "method": "POST",
+       "path": "/vendor/return-outcomes",
+       "url": "/api/vendor-connectivity/vendor/return-outcomes",
+       "summary": "Report a return outcome (SubmitReturnOutcome)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "vendorId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "authorizationId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "nodeId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "receivedAt",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "lines",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": "Between 1 and 50 lines; an outcome with more is `422 validation-failed`."
+        }
+       ],
+       "responses": [
+        {
+         "status": 202,
+         "text": "Accepted for processing."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": true,
+       "success": [
+        202
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/submit-return-outcome",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "getScorecard",
+       "method": "GET",
+       "path": "/vendor/nodes/{nodeId}/scorecard",
+       "url": "/api/vendor-connectivity/vendor/nodes/{nodeId}/scorecard",
+       "summary": "Get the node's measured scorecard (GetScorecard)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "query",
+         "required": true,
+         "text": "The calling vendor (G32)."
+        },
+        {
+         "name": "nodeId",
+         "in": "path",
+         "required": true,
+         "text": "The network's id of the vendor node."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The node's rolling-window scorecards."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 429,
+         "text": "Rate limit exceeded (`RATE_LIMIT_RPS`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        },
+        {
+         "status": 502,
+         "text": "A neighbouring context answered with a refusal this context does not translate."
+        },
+        {
+         "status": 503,
+         "text": "A neighbouring context did not answer."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/get-scorecard",
+       "example": null,
+       "query": {
+        "vendorId": "vendor-acme"
+       },
+       "note": null,
+       "verified": null
+      }
+     ]
+    },
+    {
+     "id": "V11",
+     "title": "Suspension and reinstatement",
+     "phase": "lifecycle",
+     "actor": "partner-manager",
+     "why": "A suspended vendor's writes are refused until the account is reinstated.",
+     "tips": [
+      "These are the network's calls, listed so you know what a refusal of type vendor-suspended means."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "vendor-connectivity",
+       "operationId": "suspendVendor",
+       "method": "POST",
+       "path": "/vendors/{vendorId}/suspensions",
+       "url": "/api/vendor-connectivity/vendors/{vendorId}/suspensions",
+       "summary": "Suspend a vendor (SuspendVendor)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "path",
+         "required": true,
+         "text": "The vendor account id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": false,
+       "fields": [
+        {
+         "name": "reason",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "Why the partner manager suspended the vendor."
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The vendor account."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a validation rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/suspend-vendor",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "vendor-connectivity",
+       "operationId": "reinstateVendor",
+       "method": "POST",
+       "path": "/vendors/{vendorId}/reinstatements",
+       "url": "/api/vendor-connectivity/vendors/{vendorId}/reinstatements",
+       "summary": "Reinstate a vendor (ReinstateVendor)",
+       "params": [
+        {
+         "name": "vendorId",
+         "in": "path",
+         "required": true,
+         "text": "The vendor account id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The vendor account."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`; this includes an unknown `vendorId` on a vendor read or write), or it belongs to another vendor (`ErrNodeNotOwnedByVendor`, pro…"
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/vendor-connectivity/reinstate-vendor",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      }
+     ]
+    }
+   ]
+  },
+  "seller": {
+   "lane": "seller",
+   "title": "Store your stock in the network",
+   "short": "Seller",
+   "who": "A company that owns products and wants the network to hold them and ship them.",
+   "outcome": "Your account exists and your first cartons are labelled, shipped and visible to the node that will receive them.",
+   "prerequisites": [
+    "A seller id you choose and keep: it names you in every later call.",
+    "A 14-digit GTIN for each pack level you ship (the each and the case), with a valid GS1 check digit.",
+    "Unit dimensions and weight of each product, so the network can create the catalogue item.",
+    "Carton weight and dimensions for what you will send.",
+    "An active node that can receive. In a new network that means a vendor has finished the vendor steps first."
+   ],
+   "steps": [
+    {
+     "id": "S1",
+     "title": "Open the seller account",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "The account is the identity every seller call is checked against. It is created active; there is no review step.",
+     "tips": [
+      "You do not make this call. A network partner manager makes it for you with the seller id you agreed on.",
+      "A seller id that already exists is refused."
+     ],
+     "keep": "sellerId",
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "onboardSeller",
+       "method": "POST",
+       "path": "/sellers",
+       "url": "/api/seller-inbound/sellers",
+       "summary": "Onboard a seller (OnboardSeller)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "sellerId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Za-z0-9._-]+$",
+         "text": ""
+        },
+        {
+         "name": "name",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "Trimmed, non-blank, at most 120 characters, no control characters."
+        }
+       ],
+       "responses": [
+        {
+         "status": 201,
+         "text": "The seller account, ACTIVE."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/onboard-seller",
+       "example": {
+        "sellerId": "seller-77",
+        "name": "Acme Goods"
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      }
+     ]
+    },
+    {
+     "id": "S2",
+     "title": "Find a node that can receive",
+     "phase": "prepare",
+     "actor": "seller",
+     "why": "An inbound plan names one destination node, and the node must be active and able to take inbound.",
+     "tips": [
+      "Read the capabilities of each node: only nodes with inbound set to true can be a destination.",
+      "An empty list means no vendor node is active yet."
+     ],
+     "keep": "nodeId",
+     "calls": [
+      {
+       "context": "node-topology",
+       "operationId": "listNodes",
+       "method": "GET",
+       "path": "/nodes",
+       "url": "/api/node-topology/nodes",
+       "summary": "List nodes by type, region and status (ListNodes)",
+       "params": [
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque keyset cursor taken from nextCursor of the previous page; repeat the filters on every page."
+        },
+        {
+         "name": "type",
+         "in": "query",
+         "required": false,
+         "text": ""
+        },
+        {
+         "name": "region",
+         "in": "query",
+         "required": false,
+         "text": "A regionId."
+        },
+        {
+         "name": "status",
+         "in": "query",
+         "required": false,
+         "text": ""
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of matching nodes."
+        },
+        {
+         "status": 400,
+         "text": "invalid-limit, invalid-cursor, unknown-query-parameter (a query parameter the collection does not declare, including the retired after, from, offset and nextToken), or m…"
+        },
+        {
+         "status": 422,
+         "text": "validation-failed (a type or status that is not an enumeration value)."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/node-topology/list-nodes",
+       "example": null,
+       "query": {
+        "status": "ACTIVE",
+        "type": "FULFILLMENT_CENTER"
+       },
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S3",
+     "title": "Your items enter the catalogue",
+     "phase": "prepare",
+     "actor": "network-merchandising",
+     "why": "The network owns the catalogue. Your plan is refused until the item and its pack levels exist, because the case quantity is checked against the case GTIN.",
+     "tips": [
+      "You do not make these calls. Network merchandising makes them from the product data you supply.",
+      "The listing names you as the owner of the stock on that node."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "offer-availability",
+       "operationId": "createCatalogItem",
+       "method": "POST",
+       "path": "/catalog-items",
+       "url": "/api/offer-availability/catalog-items",
+       "summary": "Create a catalogue item (CreateCatalogItem)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters, one per logical submit (a retry reuses it)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "title",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "lengthMm",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Length in millimetres, 1 to 2147483647."
+        },
+        {
+         "name": "widthMm",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Width in millimetres, 1 to 2147483647."
+        },
+        {
+         "name": "heightMm",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Height in millimetres, 1 to 2147483647."
+        },
+        {
+         "name": "weightG",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Weight in grams, 1 to 2147483647."
+        },
+        {
+         "name": "hazmat",
+         "required": true,
+         "type": "boolean",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "fragile",
+         "required": true,
+         "type": "boolean",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "identifiers",
+         "required": false,
+         "type": "object",
+         "enum": null,
+         "pattern": null,
+         "text": "Optional identifiers of the item."
+        }
+       ],
+       "responses": [
+        {
+         "status": 201,
+         "text": "Created."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required or idempotency-key-invalid (state-changing routes); invalid-limit, invalid-cursor or unknown-query-parameter (list reads); malformed-request-bod…"
+        },
+        {
+         "status": 409,
+         "text": "gtin-already-assigned (identifiers.gtin belongs to another item or pack level), or idempotency-key-reused."
+        },
+        {
+         "status": 413,
+         "text": "request-body-too-large: the request body is over 64 KiB."
+        },
+        {
+         "status": 422,
+         "text": "invalid-item-dimensions (ErrInvalidItemDimensions), invalid-gtin, or validation-failed (a malformed title)."
+        },
+        {
+         "status": 500,
+         "text": "internal-error: an unmapped failure; the detail never leaks the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/offer-availability/create-catalog-item",
+       "example": {
+        "title": "Acme widget",
+        "lengthMm": 100,
+        "widthMm": 80,
+        "heightMm": 60,
+        "weightG": 400,
+        "hazmat": false,
+        "fragile": false
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      },
+      {
+       "context": "offer-availability",
+       "operationId": "declarePackLevel",
+       "method": "PUT",
+       "path": "/catalog-items/{catalogItemId}/packaging/{level}",
+       "url": "/api/offer-availability/catalog-items/{catalogItemId}/packaging/{level}",
+       "summary": "Declare a pack level of a catalogue item (DeclarePackLevel)",
+       "params": [
+        {
+         "name": "catalogItemId",
+         "in": "path",
+         "required": true,
+         "text": ""
+        },
+        {
+         "name": "level",
+         "in": "path",
+         "required": true,
+         "text": "The packaging level, lowest first EACH < INNER < CASE < PALLET."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "gtin",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[0-9]{8}$|^[0-9]{12,14}$",
+         "text": "The GS1 GTIN identifying this level."
+        },
+        {
+         "name": "childGtin",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[0-9]{8}$|^[0-9]{12,14}$",
+         "text": "The GTIN of the active lower level of this item; required above EACH, absent for EACH."
+        },
+        {
+         "name": "unitsPerPack",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Eaches in one pack."
+        },
+        {
+         "name": "dimsMm",
+         "required": false,
+         "type": "object",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "grossWeightG",
+         "required": false,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Gross weight in grams; at least the weight of the contents when the child's is known."
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The item with its packaging."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required or idempotency-key-invalid (state-changing routes); invalid-limit, invalid-cursor or unknown-query-parameter (list reads); malformed-request-bod…"
+        },
+        {
+         "status": 404,
+         "text": "not-found (ErrNotFound): an unknown catalogItemId or feedId."
+        },
+        {
+         "status": 409,
+         "text": "gtin-already-assigned, pack-quantity-immutable, illegal-transition (the item is DISCONTINUED) or concurrent-update after one automatic retry."
+        },
+        {
+         "status": 413,
+         "text": "request-body-too-large: the request body is over 64 KiB."
+        },
+        {
+         "status": 422,
+         "text": "invalid-gtin, invalid-pack-level, invalid-pack-quantity, pack-level-order, invalid-pack-dimensions or validation-failed."
+        },
+        {
+         "status": 500,
+         "text": "internal-error: an unmapped failure; the detail never leaks the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/offer-availability/declare-pack-level",
+       "example": {
+        "gtin": "00614141000036",
+        "unitsPerPack": 1
+       },
+       "query": null,
+       "note": "The each.",
+       "verified": 200
+      },
+      {
+       "context": "offer-availability",
+       "operationId": "declarePackLevel",
+       "method": "PUT",
+       "path": "/catalog-items/{catalogItemId}/packaging/{level}",
+       "url": "/api/offer-availability/catalog-items/{catalogItemId}/packaging/{level}",
+       "summary": "Declare a pack level of a catalogue item (DeclarePackLevel)",
+       "params": [
+        {
+         "name": "catalogItemId",
+         "in": "path",
+         "required": true,
+         "text": ""
+        },
+        {
+         "name": "level",
+         "in": "path",
+         "required": true,
+         "text": "The packaging level, lowest first EACH < INNER < CASE < PALLET."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "gtin",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[0-9]{8}$|^[0-9]{12,14}$",
+         "text": "The GS1 GTIN identifying this level."
+        },
+        {
+         "name": "childGtin",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[0-9]{8}$|^[0-9]{12,14}$",
+         "text": "The GTIN of the active lower level of this item; required above EACH, absent for EACH."
+        },
+        {
+         "name": "unitsPerPack",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Eaches in one pack."
+        },
+        {
+         "name": "dimsMm",
+         "required": false,
+         "type": "object",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "grossWeightG",
+         "required": false,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Gross weight in grams; at least the weight of the contents when the child's is known."
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The item with its packaging."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required or idempotency-key-invalid (state-changing routes); invalid-limit, invalid-cursor or unknown-query-parameter (list reads); malformed-request-bod…"
+        },
+        {
+         "status": 404,
+         "text": "not-found (ErrNotFound): an unknown catalogItemId or feedId."
+        },
+        {
+         "status": 409,
+         "text": "gtin-already-assigned, pack-quantity-immutable, illegal-transition (the item is DISCONTINUED) or concurrent-update after one automatic retry."
+        },
+        {
+         "status": 413,
+         "text": "request-body-too-large: the request body is over 64 KiB."
+        },
+        {
+         "status": 422,
+         "text": "invalid-gtin, invalid-pack-level, invalid-pack-quantity, pack-level-order, invalid-pack-dimensions or validation-failed."
+        },
+        {
+         "status": 500,
+         "text": "internal-error: an unmapped failure; the detail never leaks the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/offer-availability/declare-pack-level",
+       "example": {
+        "gtin": "10614141000033",
+        "childGtin": "00614141000036",
+        "unitsPerPack": 12
+       },
+       "query": null,
+       "note": "The case of twelve.",
+       "verified": 200
+      },
+      {
+       "context": "offer-availability",
+       "operationId": "createListing",
+       "method": "POST",
+       "path": "/listings",
+       "url": "/api/offer-availability/listings",
+       "summary": "Create a listing (CreateListing)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters, one per logical submit (a retry reuses it)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "catalogItemId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "nodeId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "ownerRef",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "Optional sellerId that owns the stock."
+        }
+       ],
+       "responses": [
+        {
+         "status": 201,
+         "text": "Created."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required or idempotency-key-invalid (state-changing routes); invalid-limit, invalid-cursor or unknown-query-parameter (list reads); malformed-request-bod…"
+        },
+        {
+         "status": 404,
+         "text": "not-found (ErrNotFound): an unknown catalogItemId or feedId."
+        },
+        {
+         "status": 409,
+         "text": "duplicate-listing (ErrDuplicateListing), concurrent-update (ErrConcurrentUpdate), or idempotency-key-reused."
+        },
+        {
+         "status": 413,
+         "text": "request-body-too-large: the request body is over 64 KiB."
+        },
+        {
+         "status": 422,
+         "text": "validation-failed (ErrValidation): a well-formed request that breaks a value rule."
+        },
+        {
+         "status": 500,
+         "text": "internal-error: an unmapped failure; the detail never leaks the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/offer-availability/create-listing",
+       "example": {
+        "catalogItemId": "item-e75203c8-46b9-4ad1-a7d1-8182131b0907",
+        "nodeId": "node-9e127c20-e6e6-48b6-945c-568476cc9520",
+        "ownerRef": "seller-77"
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      }
+     ]
+    },
+    {
+     "id": "S4",
+     "title": "Look your items up",
+     "phase": "prepare",
+     "actor": "seller",
+     "why": "Plan lines name the catalogue item id and the GTIN exactly as the catalogue holds them.",
+     "tips": [
+      "The catalogue is read page by page. There is no search by GTIN."
+     ],
+     "keep": "catalogItemId",
+     "calls": [
+      {
+       "context": "offer-availability",
+       "operationId": "browseCatalog",
+       "method": "GET",
+       "path": "/catalog",
+       "url": "/api/offer-availability/catalog",
+       "summary": "Browse the catalogue (BrowseCatalog)",
+       "params": [
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Keyset cursor, the nextCursor of the previous page."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of catalogue items."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required or idempotency-key-invalid (state-changing routes); invalid-limit, invalid-cursor or unknown-query-parameter (list reads); malformed-request-bod…"
+        },
+        {
+         "status": 500,
+         "text": "internal-error: an unmapped failure; the detail never leaks the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/offer-availability/browse-catalog",
+       "example": null,
+       "query": {
+        "limit": "50"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "offer-availability",
+       "operationId": "getCatalogItem",
+       "method": "GET",
+       "path": "/catalog/{catalogItemId}",
+       "url": "/api/offer-availability/catalog/{catalogItemId}",
+       "summary": "Get one catalogue item (BrowseCatalog)",
+       "params": [
+        {
+         "name": "catalogItemId",
+         "in": "path",
+         "required": true,
+         "text": ""
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The item."
+        },
+        {
+         "status": 404,
+         "text": "not-found (ErrNotFound): an unknown catalogItemId or feedId."
+        },
+        {
+         "status": 500,
+         "text": "internal-error: an unmapped failure; the detail never leaks the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/offer-availability/get-catalog-item",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S5",
+     "title": "Declare an inbound plan",
+     "phase": "first-use",
+     "actor": "seller",
+     "why": "Says what you will send, to which node, and whether cartons are case-packed. Quantities are always in eaches.",
+     "tips": [
+      "For case-packed plans each line quantity must be a whole number of cases.",
+      "A node or pack level created seconds ago may not have reached this service yet. A refusal of type node-cannot-receive or case-qty-mismatches-gtin right after set-up is worth one retry."
+     ],
+     "keep": "planId",
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "createInboundPlan",
+       "method": "POST",
+       "path": "/inbound-plans",
+       "url": "/api/seller-inbound/inbound-plans",
+       "summary": "Create an inbound plan (CreateInboundPlan)",
+       "params": [
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "sellerId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Za-z0-9._-]+$",
+         "text": ""
+        },
+        {
+         "name": "destinationNodeId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+         "text": ""
+        },
+        {
+         "name": "packingOption",
+         "required": true,
+         "type": "string",
+         "enum": [
+          "INDIVIDUAL",
+          "CASE_PACKED"
+         ],
+         "pattern": null,
+         "text": "`CASE_PACKED` cartons hold one item at the case GTIN's units per pack; `INDIVIDUAL` cartons are packed by the seller as it sees fit."
+        },
+        {
+         "name": "placementOption",
+         "required": false,
+         "type": "string",
+         "enum": [
+          "SELLER_SPLIT",
+          "NETWORK_SPLIT"
+         ],
+         "pattern": null,
+         "text": "`SELLER_SPLIT` (the default) sends everything to the destination the seller picked; `NETWORK_SPLIT` destinations an ACTIVE `INBOUND_CROSS_DOCK` and r…"
+        },
+        {
+         "name": "lines",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 201,
+         "text": "The inbound plan, DRAFT."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/create-inbound-plan",
+       "example": {
+        "sellerId": "seller-77",
+        "destinationNodeId": "node-9e127c20-e6e6-48b6-945c-568476cc9520",
+        "packingOption": "CASE_PACKED",
+        "lines": [
+         {
+          "catalogItemId": "item-e75203c8-46b9-4ad1-a7d1-8182131b0907",
+          "gtin": "10614141000033",
+          "qtyEaches": 24,
+          "unitVolumeDm3": 1
+         }
+        ]
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      }
+     ]
+    },
+    {
+     "id": "S6",
+     "title": "Optional: review the placement options",
+     "phase": "first-use",
+     "actor": "seller",
+     "why": "Shows where the network would rather have the stock, next to the destination you picked.",
+     "tips": [
+      "Only a draft plan has options. Skipping this step keeps the destination you chose.",
+      "The feature is off by default. Where it is off, both calls answer not-found."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "getInboundPlanPlacementOptions",
+       "method": "GET",
+       "path": "/inbound-plans/{planId}/placement-options",
+       "url": "/api/seller-inbound/inbound-plans/{planId}/placement-options",
+       "summary": "Read the placement options of a DRAFT inbound plan (GetInboundPlanPlacementOptions)",
+       "params": [
+        {
+         "name": "planId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound plan id."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The options of the plan."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/get-inbound-plan-placement-options",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "seller-inbound",
+       "operationId": "confirmInboundPlanPlacement",
+       "method": "POST",
+       "path": "/inbound-plans/{planId}/placement-confirmation",
+       "url": "/api/seller-inbound/inbound-plans/{planId}/placement-confirmation",
+       "summary": "Confirm a placement option of a DRAFT inbound plan (ConfirmInboundPlanPlacement)",
+       "params": [
+        {
+         "name": "planId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound plan id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "optionId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The choice and the plan as it now stands."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/confirm-inbound-plan-placement",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      }
+     ]
+    },
+    {
+     "id": "S7",
+     "title": "Confirm the plan",
+     "phase": "first-use",
+     "actor": "seller",
+     "why": "A confirmed plan is the commitment the shipment is checked against.",
+     "tips": [],
+     "keep": null,
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "confirmInboundPlan",
+       "method": "POST",
+       "path": "/inbound-plans/{planId}/confirmations",
+       "url": "/api/seller-inbound/inbound-plans/{planId}/confirmations",
+       "summary": "Confirm an inbound plan (ConfirmInboundPlan)",
+       "params": [
+        {
+         "name": "planId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound plan id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The inbound plan."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/confirm-inbound-plan",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S8",
+     "title": "Open a shipment and add the cartons",
+     "phase": "first-use",
+     "actor": "seller",
+     "why": "Each carton carries an SSCC and its contents. The cartons must add up to the confirmed plan.",
+     "tips": [
+      "Leave the SSCC out and the network issues one and returns it.",
+      "Add one carton per call. Two cartons of twelve satisfy a plan line of twenty-four."
+     ],
+     "keep": "shipmentId",
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "createInboundShipment",
+       "method": "POST",
+       "path": "/inbound-plans/{planId}/shipments",
+       "url": "/api/seller-inbound/inbound-plans/{planId}/shipments",
+       "summary": "Open an inbound shipment (CreateInboundShipment)",
+       "params": [
+        {
+         "name": "planId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound plan id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 201,
+         "text": "The inbound shipment, DRAFT, without cartons."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/create-inbound-shipment",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 201
+      },
+      {
+       "context": "seller-inbound",
+       "operationId": "addCarton",
+       "method": "POST",
+       "path": "/inbound-shipments/{shipmentId}/cartons",
+       "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/cartons",
+       "summary": "Add a carton (AddCarton)",
+       "params": [
+        {
+         "name": "shipmentId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound shipment id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "sscc",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[0-9]{18}$",
+         "text": "Optional."
+        },
+        {
+         "name": "parentSscc",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[0-9]{18}$",
+         "text": "The pallet SSCC, when the node accepts pallets."
+        },
+        {
+         "name": "kind",
+         "required": true,
+         "type": "string",
+         "enum": [
+          "HOMOGENEOUS_CASE",
+          "MIXED"
+         ],
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "contents",
+         "required": true,
+         "type": "array of objects",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "grossWeightG",
+         "required": true,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "dimsMm",
+         "required": true,
+         "type": "object",
+         "enum": null,
+         "pattern": null,
+         "text": "Outer dimensions in millimetres."
+        }
+       ],
+       "responses": [
+        {
+         "status": 201,
+         "text": "The carton and its label data."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/add-carton",
+       "example": {
+        "kind": "HOMOGENEOUS_CASE",
+        "contents": [
+         {
+          "catalogItemId": "item-e75203c8-46b9-4ad1-a7d1-8182131b0907",
+          "gtin": "10614141000033",
+          "qtyEaches": 12
+         }
+        ],
+        "grossWeightG": 5200,
+        "dimsMm": {
+         "l": 400,
+         "w": 300,
+         "h": 200
+        }
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      }
+     ]
+    },
+    {
+     "id": "S9",
+     "title": "Label the shipment",
+     "phase": "first-use",
+     "actor": "seller",
+     "why": "Labelling is refused until the cartons match the plan. The read returns the label data for each carton.",
+     "tips": [
+      "You get label data (the SSCC, the GS1-128 string, a readable line). Printing the label is yours to do."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "labelInboundShipment",
+       "method": "POST",
+       "path": "/inbound-shipments/{shipmentId}/labels",
+       "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/labels",
+       "summary": "Label an inbound shipment (LabelShipment)",
+       "params": [
+        {
+         "name": "shipmentId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound shipment id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The inbound shipment, LABELLED."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/label-inbound-shipment",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "seller-inbound",
+       "operationId": "getShipmentLabels",
+       "method": "GET",
+       "path": "/inbound-shipments/{shipmentId}/labels",
+       "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/labels",
+       "summary": "Get the label data (GetLabels)",
+       "params": [
+        {
+         "name": "shipmentId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound shipment id."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The label data per carton."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/get-shipment-labels",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S10",
+     "title": "Ship",
+     "phase": "first-use",
+     "actor": "seller",
+     "why": "Marks the cartons as on their way. From this moment the receiving vendor sees the shipment.",
+     "tips": [],
+     "keep": null,
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "shipInboundShipment",
+       "method": "POST",
+       "path": "/inbound-shipments/{shipmentId}/dispatches",
+       "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/dispatches",
+       "summary": "Ship an inbound shipment (ShipInboundShipment)",
+       "params": [
+        {
+         "name": "shipmentId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound shipment id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The inbound shipment, SHIPPED."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/ship-inbound-shipment",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S11",
+     "title": "Follow up",
+     "phase": "operate",
+     "actor": "seller",
+     "why": "The shipment closes when the vendor reports what arrived. The scorecard and the capacity read tell you how you are doing.",
+     "tips": [
+      "The scorecard is informational. It suspends nothing."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "getInboundShipment",
+       "method": "GET",
+       "path": "/inbound-shipments/{shipmentId}",
+       "url": "/api/seller-inbound/inbound-shipments/{shipmentId}",
+       "summary": "Get an inbound shipment (GetInboundShipment)",
+       "params": [
+        {
+         "name": "shipmentId",
+         "in": "path",
+         "required": true,
+         "text": "The inbound shipment id."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The inbound shipment."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/get-inbound-shipment",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "seller-inbound",
+       "operationId": "getSellerScorecard",
+       "method": "GET",
+       "path": "/sellers/{sellerId}/scorecard",
+       "url": "/api/seller-inbound/sellers/{sellerId}/scorecard",
+       "summary": "Get a seller's compliance scorecard (GetSellerScorecard)",
+       "params": [
+        {
+         "name": "sellerId",
+         "in": "path",
+         "required": true,
+         "text": "The seller id."
+        },
+        {
+         "name": "window",
+         "in": "query",
+         "required": false,
+         "text": "The rolling window that ends now."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The seller's scorecard."
+        },
+        {
+         "status": 400,
+         "text": "The `window` query value is not `7d` or `30d` (`invalid-window`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/get-seller-scorecard",
+       "example": null,
+       "query": {
+        "window": "30d"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "seller-inbound",
+       "operationId": "getSellerCapacityAllocations",
+       "method": "GET",
+       "path": "/sellers/{sellerId}/capacity-allocations",
+       "url": "/api/seller-inbound/sellers/{sellerId}/capacity-allocations",
+       "summary": "Get a seller's inbound capacity reservations (GetSellerCapacityAllocations)",
+       "params": [
+        {
+         "name": "sellerId",
+         "in": "path",
+         "required": true,
+         "text": "The seller id."
+        },
+        {
+         "name": "outlook",
+         "in": "query",
+         "required": false,
+         "text": "`true` adds the capacity outlook (ADR 0021); default `false`."
+        },
+        {
+         "name": "month",
+         "in": "query",
+         "required": false,
+         "text": "The calendar month, `YYYY-MM`; defaults to the current month."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The seller's reservations of the month, ordered by nodeId."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/get-seller-capacity-allocations",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S12",
+     "title": "Suspension and reinstatement",
+     "phase": "lifecycle",
+     "actor": "partner-manager",
+     "why": "A suspended seller creates no plan, shipment or carton until the account is reinstated.",
+     "tips": [
+      "These are the network's calls, listed so you know what a refusal of type seller-suspended means."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "suspendSeller",
+       "method": "POST",
+       "path": "/sellers/{sellerId}/suspensions",
+       "url": "/api/seller-inbound/sellers/{sellerId}/suspensions",
+       "summary": "Suspend a seller (SuspendSeller)",
+       "params": [
+        {
+         "name": "sellerId",
+         "in": "path",
+         "required": true,
+         "text": "The seller id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": false,
+       "fields": [
+        {
+         "name": "reason",
+         "required": false,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "Optional."
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The seller account."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 422,
+         "text": "The request is malformed or breaks a rule."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/suspend-seller",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      },
+      {
+       "context": "seller-inbound",
+       "operationId": "reinstateSeller",
+       "method": "POST",
+       "path": "/sellers/{sellerId}/reinstatements",
+       "url": "/api/seller-inbound/sellers/{sellerId}/reinstatements",
+       "summary": "Reinstate a seller (ReinstateSeller)",
+       "params": [
+        {
+         "name": "sellerId",
+         "in": "path",
+         "required": true,
+         "text": "The seller id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The seller account."
+        },
+        {
+         "status": 400,
+         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
+        },
+        {
+         "status": 409,
+         "text": "The write conflicts with the state of a resource."
+        },
+        {
+         "status": 500,
+         "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/seller-inbound/reinstate-seller",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": null
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "reference": [
+  {
+   "context": "node-topology",
+   "operationId": "listNodes",
+   "method": "GET",
+   "url": "/api/node-topology/nodes",
+   "summary": "List nodes by type, region and status (ListNodes)",
+   "docs": "/network/api-reference/rest/node-topology/list-nodes",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S2"
+   ]
+  },
+  {
+   "context": "node-topology",
+   "operationId": "activateNode",
+   "method": "POST",
+   "url": "/api/node-topology/nodes/{nodeId}/activations",
+   "summary": "Activate a node (ActivateNode)",
+   "docs": "/network/api-reference/rest/node-topology/activate-node",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V7"
+   ]
+  },
+  {
+   "context": "node-topology",
+   "operationId": "listRegions",
+   "method": "GET",
+   "url": "/api/node-topology/regions",
+   "summary": "List regions (ListRegions)",
+   "docs": "/network/api-reference/rest/node-topology/list-regions",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V3"
+   ]
+  },
+  {
+   "context": "offer-availability",
+   "operationId": "browseCatalog",
+   "method": "GET",
+   "url": "/api/offer-availability/catalog",
+   "summary": "Browse the catalogue (BrowseCatalog)",
+   "docs": "/network/api-reference/rest/offer-availability/browse-catalog",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S4"
+   ]
+  },
+  {
+   "context": "offer-availability",
+   "operationId": "createCatalogItem",
+   "method": "POST",
+   "url": "/api/offer-availability/catalog-items",
+   "summary": "Create a catalogue item (CreateCatalogItem)",
+   "docs": "/network/api-reference/rest/offer-availability/create-catalog-item",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "S3"
+   ]
+  },
+  {
+   "context": "offer-availability",
+   "operationId": "declarePackLevel",
+   "method": "PUT",
+   "url": "/api/offer-availability/catalog-items/{catalogItemId}/packaging/{level}",
+   "summary": "Declare a pack level of a catalogue item (DeclarePackLevel)",
+   "docs": "/network/api-reference/rest/offer-availability/declare-pack-level",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S3",
+    "S3"
+   ]
+  },
+  {
+   "context": "offer-availability",
+   "operationId": "getCatalogItem",
+   "method": "GET",
+   "url": "/api/offer-availability/catalog/{catalogItemId}",
+   "summary": "Get one catalogue item (BrowseCatalog)",
+   "docs": "/network/api-reference/rest/offer-availability/get-catalog-item",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S4"
+   ]
+  },
+  {
+   "context": "offer-availability",
+   "operationId": "createListing",
+   "method": "POST",
+   "url": "/api/offer-availability/listings",
+   "summary": "Create a listing (CreateListing)",
+   "docs": "/network/api-reference/rest/offer-availability/create-listing",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "S3"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "createInboundPlan",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-plans",
+   "summary": "Create an inbound plan (CreateInboundPlan)",
+   "docs": "/network/api-reference/rest/seller-inbound/create-inbound-plan",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "S5"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "confirmInboundPlan",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-plans/{planId}/confirmations",
+   "summary": "Confirm an inbound plan (ConfirmInboundPlan)",
+   "docs": "/network/api-reference/rest/seller-inbound/confirm-inbound-plan",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S7"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "confirmInboundPlanPlacement",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-plans/{planId}/placement-confirmation",
+   "summary": "Confirm a placement option of a DRAFT inbound plan (ConfirmInboundPlanPlacement)",
+   "docs": "/network/api-reference/rest/seller-inbound/confirm-inbound-plan-placement",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "S6"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "getInboundPlanPlacementOptions",
+   "method": "GET",
+   "url": "/api/seller-inbound/inbound-plans/{planId}/placement-options",
+   "summary": "Read the placement options of a DRAFT inbound plan (GetInboundPlanPlacementOptions)",
+   "docs": "/network/api-reference/rest/seller-inbound/get-inbound-plan-placement-options",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S6"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "createInboundShipment",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-plans/{planId}/shipments",
+   "summary": "Open an inbound shipment (CreateInboundShipment)",
+   "docs": "/network/api-reference/rest/seller-inbound/create-inbound-shipment",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "S8"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "getInboundShipment",
+   "method": "GET",
+   "url": "/api/seller-inbound/inbound-shipments/{shipmentId}",
+   "summary": "Get an inbound shipment (GetInboundShipment)",
+   "docs": "/network/api-reference/rest/seller-inbound/get-inbound-shipment",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S11"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "addCarton",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/cartons",
+   "summary": "Add a carton (AddCarton)",
+   "docs": "/network/api-reference/rest/seller-inbound/add-carton",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "S8"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "shipInboundShipment",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/dispatches",
+   "summary": "Ship an inbound shipment (ShipInboundShipment)",
+   "docs": "/network/api-reference/rest/seller-inbound/ship-inbound-shipment",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S10"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "getShipmentLabels",
+   "method": "GET",
+   "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/labels",
+   "summary": "Get the label data (GetLabels)",
+   "docs": "/network/api-reference/rest/seller-inbound/get-shipment-labels",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S9"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "labelInboundShipment",
+   "method": "POST",
+   "url": "/api/seller-inbound/inbound-shipments/{shipmentId}/labels",
+   "summary": "Label an inbound shipment (LabelShipment)",
+   "docs": "/network/api-reference/rest/seller-inbound/label-inbound-shipment",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S9"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "onboardSeller",
+   "method": "POST",
+   "url": "/api/seller-inbound/sellers",
+   "summary": "Onboard a seller (OnboardSeller)",
+   "docs": "/network/api-reference/rest/seller-inbound/onboard-seller",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "S1"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "getSellerCapacityAllocations",
+   "method": "GET",
+   "url": "/api/seller-inbound/sellers/{sellerId}/capacity-allocations",
+   "summary": "Get a seller's inbound capacity reservations (GetSellerCapacityAllocations)",
+   "docs": "/network/api-reference/rest/seller-inbound/get-seller-capacity-allocations",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S11"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "reinstateSeller",
+   "method": "POST",
+   "url": "/api/seller-inbound/sellers/{sellerId}/reinstatements",
+   "summary": "Reinstate a seller (ReinstateSeller)",
+   "docs": "/network/api-reference/rest/seller-inbound/reinstate-seller",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "S12"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "getSellerScorecard",
+   "method": "GET",
+   "url": "/api/seller-inbound/sellers/{sellerId}/scorecard",
+   "summary": "Get a seller's compliance scorecard (GetSellerScorecard)",
+   "docs": "/network/api-reference/rest/seller-inbound/get-seller-scorecard",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "S11"
+   ]
+  },
+  {
+   "context": "seller-inbound",
+   "operationId": "suspendSeller",
+   "method": "POST",
+   "url": "/api/seller-inbound/sellers/{sellerId}/suspensions",
+   "summary": "Suspend a seller (SuspendSeller)",
+   "docs": "/network/api-reference/rest/seller-inbound/suspend-seller",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "S12"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "submitAcknowledgement",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/acknowledgements",
+   "summary": "Acknowledge a purchase order in full (SubmitAcknowledgement)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/submit-acknowledgement",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "submitInboundReceipt",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/inbound-receipts",
+   "summary": "Report an inbound receipt (SubmitInboundReceipt)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/submit-inbound-receipt",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "pollInboundShipments",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/inbound-shipments",
+   "summary": "Poll inbound shipments (PollInboundShipments)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/poll-inbound-shipments",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "submitInventory",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/inventory",
+   "summary": "Submit an inventory feed for one node (SubmitInventory)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/submit-inventory",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": 202,
+   "steps": [
+    "V9"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "listVendorNodes",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/nodes",
+   "summary": "List the vendor's nodes (ListVendorNodes)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/list-vendor-nodes",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V8"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "registerVendorNode",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/nodes",
+   "summary": "Register a vendor node (RegisterVendorNode)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/register-vendor-node",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": 202,
+   "steps": [
+    "V4"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "getNode",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/nodes/{nodeId}",
+   "summary": "Get one of the vendor's nodes (GetNode)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/get-node",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V8"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "declareNodeProfile",
+   "method": "PUT",
+   "url": "/api/vendor-connectivity/vendor/nodes/{nodeId}/profile",
+   "summary": "Declare the node's operational profile (DeclareNodeProfile)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/declare-node-profile",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": 202,
+   "steps": [
+    "V6"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "getScorecard",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/nodes/{nodeId}/scorecard",
+   "summary": "Get the node's measured scorecard (GetScorecard)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/get-scorecard",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "pollPurchaseOrders",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/purchase-orders",
+   "summary": "Poll purchase orders (PollPurchaseOrders)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/poll-purchase-orders",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "pollReturnAdvices",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/return-advices",
+   "summary": "Poll return advices (PollReturnAdvices)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/poll-return-advices",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "submitReturnOutcome",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/return-outcomes",
+   "summary": "Report a return outcome (SubmitReturnOutcome)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/submit-return-outcome",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "submitShipmentConfirmation",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/shipment-confirmations",
+   "summary": "Confirm that a purchase order shipped (SubmitShipmentConfirmation)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/submit-shipment-confirmation",
+   "idempotencyKey": true,
+   "async": true,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "requestLabel",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendor/shipping-labels",
+   "summary": "Request labels for an accepted purchase order (RequestLabel)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/request-label",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "V10"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "getTransaction",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendor/transactions/{transactionId}",
+   "summary": "Get the outcome of an asynchronous write (GetTransaction)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/get-transaction",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V5",
+    "V6",
+    "V9"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "onboardVendor",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendors",
+   "summary": "Onboard a vendor (OnboardVendor)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/onboard-vendor",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "V1"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "getVendor",
+   "method": "GET",
+   "url": "/api/vendor-connectivity/vendors/{vendorId}",
+   "summary": "Get a vendor account (GetVendor)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/get-vendor",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V2"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "reinstateVendor",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendors/{vendorId}/reinstatements",
+   "summary": "Reinstate a vendor (ReinstateVendor)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/reinstate-vendor",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "V11"
+   ]
+  },
+  {
+   "context": "vendor-connectivity",
+   "operationId": "suspendVendor",
+   "method": "POST",
+   "url": "/api/vendor-connectivity/vendors/{vendorId}/suspensions",
+   "summary": "Suspend a vendor (SuspendVendor)",
+   "docs": "/network/api-reference/rest/vendor-connectivity/suspend-vendor",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": null,
+   "steps": [
+    "V11"
+   ]
+  }
+ ]
+}
