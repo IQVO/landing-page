@@ -187,7 +187,12 @@
       dot.style.setProperty('--c', it.color);
       const count = nodes.filter((n) => MODES[mode].pick(n) === it.key).length;
       b.append(dot, document.createTextNode(`${it.label} · ${count}`));
-      b.addEventListener('click', () => { filter = filter === it.key ? null : it.key; sel = null; paintLegend(); paint(); });
+      // Update in place: rebuilding the list would drop keyboard focus from the pressed button.
+      b.addEventListener('click', () => {
+        filter = filter === it.key ? null : it.key; sel = null;
+        legendEl.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b && filter !== null)));
+        paint();
+      });
       li.appendChild(b);
       legendEl.appendChild(li);
     });
