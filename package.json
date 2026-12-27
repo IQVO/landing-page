@@ -5,11 +5,18 @@
   "description": "IQVO landing page: static HTML/CSS/JS served by nginx. No framework, no runtime dependencies.",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "facts": "node scripts/collect-facts.mjs",
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "test:prop": "node --test test/*.prop.test.mjs"
+  },
+  "devDependencies": {
+    "fast-check": "5.0.1",
+    "jsdom": "31.3.0"
   }
 }

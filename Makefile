@@ -2,7 +2,7 @@
 IMAGE ?= iqvo-landing-page:dev
 PORT  ?= 8080
 
-.PHONY: help facts engineering architecture cleancode briefings eventstorming onboarding build check check-online serve docker-build docker-test docker-run clean
+.PHONY: help facts engineering architecture cleancode briefings eventstorming onboarding build check prop check-online serve docker-build docker-test docker-run clean
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-14s %s\n", $$1, $$2}'
@@ -33,6 +33,11 @@ build: ## render src/ + data/facts.json into dist/ (SITE_URL=https://... for abs
 
 check: build ## build, then lint links/a11y/CSP/size/facts consistency
 	node scripts/check.mjs
+
+FC_RUNS ?= 1000
+
+prop: build ## model-based tests (fast-check) of the page scripts; needs `npm ci`
+	FC_RUNS=$(FC_RUNS) npm run test:prop
 
 check-online: build ## check + HEAD every external link
 	node scripts/check.mjs --online

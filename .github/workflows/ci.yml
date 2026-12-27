@@ -45,6 +45,18 @@ jobs:
           node-version: "22"
       - run: make check
 
+  # Model-based tests of the page's client state (PBT.md). BLOCKING through ci-gate.
+  prop-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: make prop
+
   # Build the nginx image and smoke-test it read-only: non-root, security headers, immutable
   # hashed assets, gzip, 404/405, /healthz. Required status check on develop and main.
   image:
@@ -120,6 +132,7 @@ jobs:
     needs:
       - guide-lint
       - check
+      - prop-fuzz
       - image
       - trivy-scan
     steps:
