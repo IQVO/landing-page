@@ -89,7 +89,7 @@
     },
     {
       "title": "Claim the next task",
-      "story": "A station asks for work and gets the best-fitting pending task, on a lease so only one station holds it. A station nobody is checked in at is refused unless an operator switched that rule off. Interleaving advice only breaks ties in a priority band.",
+      "story": "A station asks for work and gets the best-fitting pending task on a lease. It is refused if nobody is checked in (a rule an operator can switch off). When the equipment rule is on, tasks needing equipment the person lacks are not given.",
       "trigger": {
         "kind": "actor",
         "name": "Station operator"
@@ -208,6 +208,27 @@
         "internal/domain/task/task.go",
         "docs/docs/adr/0040-task-completed-carries-order-ref.md",
         "docs/docs/adr/0070-task-completed-carries-site-id.md"
+      ]
+    },
+    {
+      "title": "Report a short pick",
+      "story": "The picker says the bin did not hold enough: not found, not enough or damaged. The task ends as shorted, with no completion. No screen calls this yet and no other context consumes the fact.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Picker"
+      },
+      "command": {
+        "name": "ReportPickShortage",
+        "operationId": "reportPickShortage"
+      },
+      "aggregate": "Task",
+      "events": [
+        "PickShortReported"
+      ],
+      "evidence": [
+        "internal/application/usecases/report_pick_shortage.go",
+        "internal/domain/task/pick_shortage.go",
+        "docs/docs/adr/0080-a-picker-reports-a-short-pick.md"
       ]
     },
     {
@@ -396,6 +417,50 @@
       ]
     },
     {
+      "title": "Take back tasks when equipment goes away",
+      "story": "Someone signs off a unit, or it leaves service. Tasks leased at that station that now lack their equipment go back to the pool. Works only with the equipment rule switched on; nobody consumes the release yet.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Equipment operator"
+      },
+      "command": {
+        "name": "ReleaseLeasesWithoutEquipment",
+        "via": "policy"
+      },
+      "aggregate": "Task",
+      "events": [
+        "TaskLeaseReleased",
+        "TaskAvailable",
+        "WorkBatchAbandoned"
+      ],
+      "evidence": [
+        "internal/application/usecases/release_leases.go",
+        "internal/application/usecases/apply_equipment_event.go",
+        "docs/docs/adr/0076-a-lease-is-released-when-the-equipment-it-needs-goes-away.md"
+      ]
+    },
+    {
+      "title": "Report tasks waiting for equipment nobody holds",
+      "story": "A scheduled job reports a pending task once when nobody at its site has held the needed equipment for a grace period. It works only with the equipment rule on, and nothing acts on the report yet.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Scheduled sweep"
+      },
+      "policy": "Every sweep, a task nobody is equipped to claim is reported once",
+      "command": {
+        "name": "SweepEquipmentWaits",
+        "operationId": "sweepEquipmentWaits"
+      },
+      "aggregate": "Task",
+      "events": [
+        "TaskWaitingForEquipment"
+      ],
+      "evidence": [
+        "internal/application/usecases/sweep_equipment_waits.go",
+        "docs/docs/adr/0079-a-task-waiting-for-equipment-nobody-holds-is-reported-once-by-a-sweep.md"
+      ]
+    },
+    {
       "title": "Report missed cut-offs",
       "story": "A scheduled job reports every open task whose cut-off has passed. It changes nothing on the task and reports the same task again on each pass.",
       "trigger": {
@@ -471,6 +536,14 @@
     {
       "text": "A task whose container transport is exhausted stays stuck: no operator exit exists, and exception-management does not consume the alert yet.",
       "evidence": "docs/docs/adr/0067-fulfillment-execution-requests-container-transports-from-material-flow-control.md"
+    },
+    {
+      "text": "A short pick leaves recovery to people: the reservation is revoked by hand, rebin keeps waiting, and the work unit keeps its in-progress slot.",
+      "evidence": "docs/docs/adr/0080-a-picker-reports-a-short-pick.md"
+    },
+    {
+      "text": "A task stuck for lack of equipment is reported, but no context acts on the report yet.",
+      "evidence": "docs/docs/adr/0079-a-task-waiting-for-equipment-nobody-holds-is-reported-once-by-a-sweep.md"
     }
   ],
   "opportunities": [

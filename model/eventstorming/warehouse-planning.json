@@ -162,8 +162,7 @@
       "trigger": {
         "kind": "external",
         "system": "workforce-scheduling",
-        "event": "ShiftScheduled",
-        "outside": true
+        "event": "ShiftScheduled"
       },
       "policy": "Whenever a shift is scheduled or cancelled, keep its newest version and ignore older ones",
       "command": {
@@ -206,6 +205,10 @@
         {
           "system": "workforce-management",
           "does": "keeps a copy of the required heads per path and shift and proposes heads from it"
+        },
+        {
+          "system": "workforce-scheduling",
+          "does": "compares the required heads with its published roster and flags a gap"
         }
       ],
       "evidence": [
@@ -412,6 +415,86 @@
       ]
     },
     {
+      "title": "Keep the open work per path",
+      "story": "wes-work-planning sends each path's open work by cut-off and what it completed lately. Only a newer snapshot replaces the copy.",
+      "trigger": {
+        "kind": "external",
+        "system": "wes-work-planning",
+        "event": "PathBacklogObserved"
+      },
+      "policy": "Whenever a newer backlog snapshot arrives, replace the copy for that path",
+      "updates": [
+        "Open work per path and cut-off"
+      ],
+      "command": {
+        "name": "RecordPathBacklog",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/adapters/inbound/kafka/path_backlog_consumer.go",
+        "internal/application/usecases/shift_projection.go",
+        "docs/adr/0031-the-shift-projection.md"
+      ]
+    },
+    {
+      "title": "Keep the people on each path",
+      "story": "workforce-management sends how many people are working and on break per path, as counts only. The samples of about the last day are kept.",
+      "trigger": {
+        "kind": "external",
+        "system": "workforce-management",
+        "event": "PathHeadcountSampled"
+      },
+      "policy": "Whenever a newer head count arrives, add it to the path history",
+      "updates": [
+        "Head counts per path"
+      ],
+      "command": {
+        "name": "RecordPathHeadcount",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/adapters/inbound/kafka/headcount_consumer.go",
+        "internal/application/usecases/shift_projection.go",
+        "docs/adr/0031-the-shift-projection.md"
+      ]
+    },
+    {
+      "title": "Project whether each path beats its cut-offs",
+      "story": "On a timer, off by default, the open work, the people and the work rate say whether a path finishes before each cut-off. A new risk is raised once and cleared once it passes.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Projection pass"
+      },
+      "policy": "Whenever the pass runs, judge each path and announce what changed",
+      "reads": [
+        "Open work per path and cut-off",
+        "Head counts per path",
+        "Labour plan of the shift"
+      ],
+      "command": {
+        "name": "ProjectShift",
+        "via": "timer"
+      },
+      "aggregate": "Projection",
+      "events": [
+        "PathProjectionUpdated",
+        "CutoffAtRisk",
+        "CutoffRiskCleared"
+      ],
+      "then": [
+        {
+          "system": "workforce-management",
+          "does": "keeps the newest projection and may recommend moving people to a path at risk"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/shift_projection.go",
+        "internal/domain/shiftprojection/evaluate.go",
+        "internal/domain/shiftprojection/events.go",
+        "docs/adr/0031-the-shift-projection.md"
+      ]
+    },
+    {
       "title": "Feed the plan reports",
       "story": "The service reads its own plan announcements and keeps daily facts for the reports: bottleneck frequency, shortage trend and plan throughput. A replaced plan still counts as published there.",
       "trigger": {
@@ -449,6 +532,10 @@
     {
       "text": "ProcessCapacityRegistered and ProcessCapacityChanged are published, but their consumer is marked as not built yet.",
       "evidence": "apis/asyncapi.yaml"
+    },
+    {
+      "text": "The shift projection sees only work that wes-work-planning plans: pack, SLAM and rebin tasks and orders not yet queued are left out.",
+      "evidence": "docs/adr/0031-the-shift-projection.md"
     }
   ],
   "opportunities": [

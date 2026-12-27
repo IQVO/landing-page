@@ -1,6 +1,6 @@
 {
   "context": "pick-face-replenishment",
-  "oneLine": "Watches forward pick faces against a min/max rule and asks for stock to be moved from the fullest reserve bin, then closes the request when the move is recorded.",
+  "oneLine": "Watches forward pick faces against a min/max or days-of-cover rule, asks for stock from the fullest reserve bin, and closes the request when the move is recorded.",
   "pivotal": [
     "ReplenishmentRequested",
     "ReplenishmentCompleted",
@@ -8,8 +8,8 @@
   ],
   "rows": [
     {
-      "title": "Declare a min/max rule for a pick face",
-      "story": "A planner sets the minimum, maximum and case multiple for one SKU at one site. Changing a rule needs the version the planner last saw.",
+      "title": "Declare the rule for a pick face",
+      "story": "A planner sets the rule for one SKU at one site: a minimum, maximum and case multiple, or days of cover from recent demand. Changing a rule needs the version the planner last saw.",
       "trigger": {
         "kind": "actor",
         "name": "Planner"
@@ -27,7 +27,8 @@
       ],
       "evidence": [
         "internal/application/usecases/declare_policy.go",
-        "internal/domain/policy/policy.go"
+        "internal/domain/policy/policy.go",
+        "docs/adr/0015-demand-cover-policy.md"
       ]
     },
     {
@@ -68,6 +69,77 @@
         "internal/domain/replenishment/request.go",
         "internal/adapters/inbound/kafka/inventory_consumer.go",
         "docs/adr/0016-bin-levels-are-fleet-stock-only.md"
+      ]
+    },
+    {
+      "title": "Cover the demand for a pick face",
+      "story": "order-management reports demand per site and SKU. It is kept as a local copy and the face is checked: a days-of-cover rule sizes its request from the recent demand rate.",
+      "trigger": {
+        "kind": "external",
+        "system": "order-management",
+        "event": "SiteSkuDemandChanged"
+      },
+      "policy": "Whenever demand changes, keep it and re-check that SKU's pick face",
+      "reads": [
+        "Policies",
+        "Bin stock levels",
+        "Forward assignments"
+      ],
+      "updates": [
+        "Site and SKU demand"
+      ],
+      "command": {
+        "name": "ApplyDemand",
+        "via": "policy"
+      },
+      "aggregate": "Request",
+      "events": [
+        "ReplenishmentRequested"
+      ],
+      "then": [
+        {
+          "system": "wes-work-planning",
+          "does": "plans one REPLENISH work unit for the request"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/apply_demand.go",
+        "internal/application/usecases/evaluator.go",
+        "internal/adapters/inbound/kafka/demand_consumer.go",
+        "docs/adr/0015-demand-cover-policy.md"
+      ]
+    },
+    {
+      "title": "Make a waiting request urgent",
+      "story": "If a face empties while a normal request is still open, that request is raised to urgent, at most once. The same check runs after slot plan, demand and site checks. Off unless switched on.",
+      "trigger": {
+        "kind": "external",
+        "system": "inventory-storage",
+        "event": "BinStockLevelChanged"
+      },
+      "policy": "Whenever a face with an open normal request has no free stock left, raise it to urgent",
+      "reads": [
+        "Open request",
+        "Bin stock levels"
+      ],
+      "command": {
+        "name": "RaisePriority",
+        "via": "policy"
+      },
+      "aggregate": "Request",
+      "events": [
+        "ReplenishmentPriorityRaised"
+      ],
+      "then": [
+        {
+          "system": "wes-work-planning",
+          "does": "marks its still-pending work urgent and brings its cutoff forward"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/evaluator.go",
+        "internal/domain/replenishment/request.go",
+        "docs/adr/0019-escalate-an-open-request-when-its-face-empties.md"
       ]
     },
     {
@@ -306,16 +378,20 @@
     {
       "text": "A bin that has not changed stays unknown here until an operator runs inventory-storage's level resync. Its startup run is off by default.",
       "evidence": "docs/adr/0016-bin-levels-are-fleet-stock-only.md"
+    },
+    {
+      "text": "Raising a waiting request to urgent is off by default, and a by-hand request for that face is still refused without raising it.",
+      "evidence": "docs/adr/0019-escalate-an-open-request-when-its-face-empties.md"
     }
   ],
   "opportunities": [
     {
-      "text": "A demand-cover rule (days of cover from demand) is planned as a later policy kind behind the same shape as min/max.",
-      "evidence": "docs/adr/0002-aggregates-and-detection-policy.md"
-    },
-    {
       "text": "Velocity-derived min/max, multi-SKU faces, reserve-to-reserve consolidation and travel-aware source choice are listed for later ADRs.",
       "evidence": "docs/adr/0001-pick-face-replenishment-bounded-context.md"
+    },
+    {
+      "text": "Work-driven replenishment, the other half of urgent replenishment, is left undecided.",
+      "evidence": "docs/adr/0019-escalate-an-open-request-when-its-face-empties.md"
     }
   ]
 }
