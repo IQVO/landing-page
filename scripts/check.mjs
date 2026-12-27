@@ -25,6 +25,7 @@ const siteHost = siteUrl ? new URL(siteUrl).host : null;
 const PROBE_URLS = Object.freeze([
   'https://github.com/IQVO',
   'https://github.com/IQVO/ecosystem',
+  'https://github.com/IQVO/iqvo-assets-control',
   'https://github.com/IQVO/warehouse-docs',
   'https://github.com/IQVO/warehouse-harness-template',
   'https://github.com/IQVO/warehouse-infra',
