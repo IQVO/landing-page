@@ -1,0 +1,195 @@
+{
+  "contexts": {
+    "seller-inbound": "The seller front door: accounts, inbound plans, shipments, cartons and labels.",
+    "vendor-connectivity": "The vendor front door: accounts, nodes, purchase orders, inventory, receipts and returns.",
+    "node-topology": "The map of the network: regions, nodes and their status.",
+    "offer-availability": "The catalogue, the listings and what each node can offer."
+  },
+  "actors": {
+    "seller": [
+      "You, the seller",
+      "Your own system makes this call."
+    ],
+    "vendor": [
+      "You, the vendor",
+      "Your own system makes this call."
+    ],
+    "partner-manager": [
+      "Network partner manager",
+      "The network makes this call for you."
+    ],
+    "network-operator": [
+      "Network operator",
+      "The network makes this call."
+    ],
+    "network-merchandising": [
+      "Network merchandising",
+      "The network makes this call from the data you supply."
+    ]
+  },
+  "phases": {
+    "register": "Registration",
+    "prepare": "Before the first shipment",
+    "first-use": "First use",
+    "operate": "Day to day",
+    "lifecycle": "Account lifecycle"
+  },
+  "glossary": [
+    [
+      "Seller",
+      "A company that owns products and sends them into the network to be stored and shipped."
+    ],
+    [
+      "Vendor",
+      "A company that operates one or more nodes and does the physical work the network asks for."
+    ],
+    [
+      "Node",
+      "A building in the network: a fulfilment centre, a cross-dock, a returns centre."
+    ],
+    [
+      "Region",
+      "A group of nodes the network plans together. Every node belongs to one."
+    ],
+    [
+      "Operational profile",
+      "A node's opening hours, handling time, cutoffs and throughput cap."
+    ],
+    [
+      "Catalogue item",
+      "The network's record of a product, with its dimensions and pack levels."
+    ],
+    [
+      "Pack level",
+      "How a product is packed: each, inner, case or pallet. Each level has its own GTIN."
+    ],
+    [
+      "Listing",
+      "One catalogue item on one node, with the quantity available there and who owns the stock."
+    ],
+    [
+      "Inbound plan",
+      "A seller's statement of what it will send to one node."
+    ],
+    [
+      "Inbound shipment",
+      "The cartons sent against a confirmed plan."
+    ],
+    [
+      "Each",
+      "One sellable unit. Every quantity in these APIs is counted in eaches."
+    ],
+    [
+      "GTIN",
+      "The GS1 number that identifies a pack level. The seller API takes it in its 14-digit form."
+    ],
+    [
+      "SSCC",
+      "The 18-digit GS1 number that identifies one carton or pallet."
+    ],
+    [
+      "Transaction",
+      "The receipt of an asynchronous vendor write. The write counts only when the transaction succeeds."
+    ],
+    [
+      "Purchase order",
+      "The network's request that a vendor node ship something."
+    ],
+    [
+      "Idempotency key",
+      "A value you send with a write so that a retry is not applied twice."
+    ]
+  ],
+  "gaps": [
+    {
+      "id": "G1",
+      "usual": "A company registers itself through a sign-up flow.",
+      "here": "Both registration calls are made by a network partner manager.",
+      "means": "You cannot register yourself. Each step on these pages says who makes the call."
+    },
+    {
+      "id": "G2",
+      "usual": "An application is reviewed and then approved or rejected.",
+      "here": "Accounts are created active. There is no application and no review state.",
+      "means": "There is no request status to check."
+    },
+    {
+      "id": "G3",
+      "usual": "A developer account, an application, client credentials, tokens and roles.",
+      "here": "No authentication on any endpoint, by decision of this study. The caller names itself in the request.",
+      "means": "There is no credentials step. The vendor and seller ids are consistency checks, not security."
+    },
+    {
+      "id": "G4",
+      "usual": "A hosted sandbox and regional production endpoints.",
+      "here": "No public API host. The gateway runs on the study's local cluster.",
+      "means": "The examples use the local gateway address. Trying them means running the fleet yourself."
+    },
+    {
+      "id": "G5",
+      "usual": "Client libraries in several languages.",
+      "here": "OpenAPI documents only.",
+      "means": "Generate a client from the specification, or call the endpoints directly."
+    },
+    {
+      "id": "G6",
+      "usual": "Notifications pushed to the partner.",
+      "here": "The vendor polls. Events stay on the network's internal stream.",
+      "means": "Build a poller, not a webhook receiver."
+    },
+    {
+      "id": "G7",
+      "usual": "A published rate limit for every operation.",
+      "here": "One documented limit, on the vendor endpoints.",
+      "means": "Back off when you are told to; expect no rate-limit headers elsewhere."
+    },
+    {
+      "id": "G8",
+      "usual": "A seller creates its own listings and can search the catalogue by product identifier.",
+      "here": "Network merchandising creates catalogue items and listings. Sellers read the catalogue page by page.",
+      "means": "Supply your product data to the network and wait for the items to appear before you plan a shipment."
+    }
+  ],
+  "conventions": [
+    {
+      "id": "idempotency",
+      "title": "Writes carry an Idempotency-Key",
+      "body": "Send a fresh value (a UUID is fine) in the Idempotency-Key header of a write, and send the same value again when you retry. A repeat of a finished request replays the first answer instead of applying the write twice. Leaving the header out is refused, and so is reusing a key for a different request. The table below counts the writes that take the key in each service; a write that takes none is a PUT that is safe to repeat as it is."
+    },
+    {
+      "id": "errors",
+      "title": "Errors are problem documents",
+      "body": "A refusal comes back as application/problem+json with a type, a title, a status and a detail. The type is a short stable name, for example not-found, validation-failed, illegal-transition or concurrent-update. Branch on the type, not on the text."
+    },
+    {
+      "id": "async",
+      "title": "Vendor writes are asynchronous",
+      "body": "Most vendor writes answer 202 with a transactionId and are processed in the background. The write has happened only when the transaction reads SUCCESS. A FAILED transaction lists the reasons, including refusals from the service the write was relayed to."
+    },
+    {
+      "id": "identity",
+      "title": "You name yourself in every call",
+      "body": "There is no authentication. A vendor puts its vendorId in the body of each write and in the query of each read; a seller puts its sellerId in the body. The service checks that what you touch belongs to that id. This is a consistency check, not a security control."
+    },
+    {
+      "id": "paging",
+      "title": "Lists are read page by page",
+      "body": "A list answers with items and, when there is more, a nextCursor. Pass it back as cursor to get the next page."
+    },
+    {
+      "id": "units",
+      "title": "Quantities and identifiers",
+      "body": "Quantities are in eaches. The seller API takes a GTIN in its 14-digit form and an SSCC has 18 digits; each ends in a GS1 check digit that is verified."
+    },
+    {
+      "id": "strict",
+      "title": "Bodies are read strictly",
+      "body": "An unknown field, malformed JSON or a missing body is refused. Send exactly the fields the reference lists."
+    },
+    {
+      "id": "eventual",
+      "title": "Services learn about each other a moment later",
+      "body": "The four services share facts through events, not calls. A node activated or a pack level declared a second ago may not be known to the next service yet, so a refusal immediately after set-up can pass on a retry."
+    }
+  ]
+}

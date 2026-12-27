@@ -56,6 +56,7 @@
         <li><a href="/architecture/">Architecture</a></li>
         <li><a href="/cleancode/">Code</a></li>
         <li><a href="/briefings/">Briefings</a></li>
+        <li><a href="/onboarding/">Onboarding</a></li>
       </ul>
       <div class="nav__cta">
         <a class="btn btn--ghost btn--sm" href="{{github}}" rel="noopener">GitHub<span aria-hidden="true"> ↗</span></a>
@@ -702,11 +703,35 @@
   </div>
 </section>
 
-<!-- ============================ 11 DOCS ============================ -->
+<!-- ============================ 12 PARTNER ONBOARDING ============================ -->
+<section class="section section--dark" id="onboarding" aria-labelledby="onb-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="kicker">§ 12 &middot; Partner onboarding</p>
+      <h2 id="onb-title">How another company would join, <em>call by call.</em></h2>
+      <p class="sec-lede">Two numbered paths, one for a vendor that runs a building and one for a seller that stores stock, written the way a partner API is usually documented: who makes each call, what to send, what comes back, what to do next. Every method, path and field is read from the services&rsquo; own OpenAPI documents.</p>
+    </header>
+    <dl class="engband reveal" aria-label="The onboarding pages in numbers">
+      <div><dt>vendor steps</dt><dd>{{onb.vendorSteps}}</dd></div>
+      <div><dt>seller steps</dt><dd>{{onb.sellerSteps}}</dd></div>
+      <div><dt>API operations named</dt><dd>{{onb.operations}}</dd></div>
+      <div><dt>run and answered</dt><dd>{{onb.verified}}</dd></div>
+      <div><dt>gaps stated</dt><dd>{{onb.gaps}}</dd></div>
+    </dl>
+    <div class="cta reveal">
+      <a class="btn btn--mint" href="/onboarding/">Open the onboarding pages</a>
+      <a class="btn btn--line" href="/onboarding/vendor/">Vendor steps</a>
+      <a class="btn btn--line" href="/onboarding/seller/">Seller steps</a>
+    </div>
+    <p class="caveat reveal"><strong>Documentation of a study, not an offer.</strong> There is no service to sign up for, no public API address and no authentication. A company cannot register itself: both registration calls belong to the network. The pages say so, step by step, and list <a href="/onboarding/#not-here">what is not here</a>.</p>
+  </div>
+</section>
+
+<!-- ============================ 13 DOCS ============================ -->
 <section class="section section--white" id="docs" aria-labelledby="docs-title">
   <div class="wrap">
     <header class="sec-head reveal">
-      <p class="kicker">§ 12 &middot; Go deeper</p>
+      <p class="kicker">§ 13 &middot; Go deeper</p>
       <h2 id="docs-title">Read the work, <em>not just the pitch.</em></h2>
     </header>
 
@@ -728,6 +753,7 @@
           <li><a href="/cleancode/"><b>Clean-code assessment</b><span>Ten measured checks per project: formatting, function size, duplication, pipeline hygiene</span></a></li>
           <li><a href="/briefings/"><b>Executive briefings</b><span>Four program landing pages over the committed decks: WMS/WES, retail, yard, storefront</span></a></li>
           <li><a href="/eventstorming/"><b>EventStorming</b><span>A big picture of the ecosystem and a sticky-note board for every bounded context</span></a></li>
+          <li><a href="/onboarding/"><b>Partner onboarding</b><span>The vendor and the seller path into the network, with every API call named</span></a></li>
         </ul>
       </section>
       <section aria-labelledby="l-gh">
@@ -784,6 +810,7 @@
     <a href="/cleancode/">Clean-code assessment</a>
     <a href="/briefings/">Executive briefings</a>
     <a href="/eventstorming/">EventStorming</a>
+    <a href="/onboarding/">Partner onboarding</a>
     <a href="#top">Back to top ↑</a>
   </div>
 </footer>
