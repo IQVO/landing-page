@@ -89,11 +89,17 @@
       "evidence": [
         "internal/application/usecases/start_associate_shift.go",
         "internal/domain/associate/associate_shift.go"
+      ],
+      "then": [
+        {
+          "system": "workforce-scheduling",
+          "does": "matches the start to the roster and flags a late arrival"
+        }
       ]
     },
     {
       "title": "Certify an associate",
-      "story": "A shift lead adds a certification, such as pick, pack or hazmat, to an associate on shift. A path that needs a certification can only take people who hold it.",
+      "story": "A shift lead adds a certification, such as pick, pack or hazmat, to an associate on shift. This route is deprecated: workforce-scheduling now owns qualifications.",
       "trigger": {
         "kind": "actor",
         "name": "Shift lead"
@@ -109,7 +115,8 @@
       "evidence": [
         "internal/application/usecases/certify_associate.go",
         "internal/domain/associate/associate_shift.go",
-        "docs/docs/adr/0009-hazmat-certification-via-existing-path-gating.md"
+        "docs/docs/adr/0009-hazmat-certification-via-existing-path-gating.md",
+        "docs/docs/adr/0047-associate-qualifications-as-a-local-copy.md"
       ]
     },
     {
@@ -221,6 +228,87 @@
       "evidence": [
         "internal/application/usecases/end_associate_shift.go",
         "internal/domain/associate/associate_shift.go"
+      ],
+      "then": [
+        {
+          "system": "workforce-scheduling",
+          "does": "matches the end to the roster to see whether the associate left early"
+        }
+      ]
+    },
+    {
+      "title": "Report how many people are on each path",
+      "story": "On a timer, off by default, the people working and on break on each site and path are announced as counts, never names. A path that empties is reported once with zero.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Head count sampler"
+      },
+      "policy": "Whenever the sampler runs, announce the head counts of every path",
+      "command": {
+        "name": "SamplePathHeadcount",
+        "via": "timer"
+      },
+      "aggregate": "PathHeadcount",
+      "events": [
+        "PathHeadcountSampled"
+      ],
+      "then": [
+        {
+          "system": "warehouse-planning",
+          "does": "keeps the counts to project whether each path beats its cut-offs"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/sample_path_headcount.go",
+        "internal/domain/shared/headcount.go",
+        "docs/docs/adr/0049-head-counts-per-process-path.md"
+      ]
+    },
+    {
+      "title": "Recommend moving people to a path at risk",
+      "story": "warehouse-planning says which paths will miss a cut-off. If enabled, a move of qualified people from a path with spare heads is proposed. It expires after ten minutes.",
+      "trigger": {
+        "kind": "external",
+        "system": "warehouse-planning",
+        "event": "PathProjectionUpdated"
+      },
+      "policy": "Whenever a newer projection arrives, propose moves from spare paths to paths at risk",
+      "reads": [
+        "Committed shift plan",
+        "Active assignments",
+        "Qualifications"
+      ],
+      "command": {
+        "name": "RecommendMoves",
+        "via": "policy"
+      },
+      "aggregate": "Recommendation",
+      "events": [
+        "LabourMoveRecommended"
+      ],
+      "evidence": [
+        "internal/application/usecases/record_projection.go",
+        "internal/application/usecases/recommend_moves.go",
+        "internal/domain/moverecommendation/plan.go",
+        "docs/docs/adr/0049-head-counts-per-process-path.md"
+      ]
+    },
+    {
+      "title": "Accept or dismiss a recommended move",
+      "story": "A shift lead accepts or dismisses the proposal. Accepting records the decision and moves nobody: the lead then makes the assignments.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Shift lead"
+      },
+      "command": {
+        "name": "DecideRecommendation",
+        "operationId": "acceptMoveRecommendation"
+      },
+      "aggregate": "Recommendation",
+      "evidence": [
+        "internal/application/usecases/decide_recommendation.go",
+        "internal/domain/moverecommendation/recommendation.go",
+        "docs/docs/adr/0049-head-counts-per-process-path.md"
       ]
     },
     {
@@ -239,6 +327,28 @@
         "internal/adapters/inbound/kafka/labour_plan_consumer.go",
         "internal/application/usecases/record_labour_requirement.go",
         "docs/docs/adr/0043-propose-heads-from-the-published-labour-plan.md"
+      ]
+    },
+    {
+      "title": "Keep the qualifications",
+      "story": "workforce-scheduling announces each qualification granted or revoked. The newest version per associate and name is kept and used by the assignment check.",
+      "trigger": {
+        "kind": "external",
+        "system": "workforce-scheduling",
+        "event": "QualificationGranted"
+      },
+      "policy": "Whenever a qualification is granted or revoked, keep the newer version",
+      "updates": [
+        "Qualifications"
+      ],
+      "command": {
+        "name": "RecordQualification",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/adapters/inbound/kafka/qualification_consumer.go",
+        "internal/application/usecases/record_qualification.go",
+        "docs/docs/adr/0047-associate-qualifications-as-a-local-copy.md"
       ]
     },
     {
@@ -310,6 +420,10 @@
     {
       "text": "Messages that cannot be processed go to a holding area with no alerting and no replay tool.",
       "evidence": "docs/docs/adr/0022-resilience-circuit-breakers-retry-dlq-shutdown.md"
+    },
+    {
+      "text": "One qualified person can back move proposals to two paths, and an accepted move may be counted twice until it expires.",
+      "evidence": "docs/docs/adr/0049-head-counts-per-process-path.md"
     }
   ],
   "opportunities": [

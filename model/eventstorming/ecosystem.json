@@ -421,9 +421,10 @@
     {
       "id": "plan",
       "title": "Plan and release the work",
-      "plain": "Capacity, shifts and process paths decide how much work the building can take. Work is then released to the floor, never in waves, but as capacity allows.",
+      "plain": "Capacity, shifts, rosters and process paths decide how much work the building can take. Work is then released to the floor, never in waves, but as capacity allows.",
       "contexts": [
         "warehouse-planning",
+        "workforce-scheduling",
         "workforce-management",
         "process-path-management",
         "wes-work-planning",
@@ -458,6 +459,14 @@
           "name": "LabourPlanCommitted"
         },
         {
+          "ctx": "workforce-scheduling",
+          "name": "ShiftScheduled"
+        },
+        {
+          "ctx": "workforce-scheduling",
+          "name": "SchedulePublished"
+        },
+        {
           "ctx": "workforce-management",
           "name": "ShiftPlanCommitted"
         },
@@ -468,6 +477,10 @@
         {
           "ctx": "wes-work-planning",
           "name": "WorkUnitCreated"
+        },
+        {
+          "ctx": "warehouse-planning",
+          "name": "CutoffAtRisk"
         }
       ],
       "pivotal": {
@@ -479,6 +492,10 @@
         {
           "ctx": "wes-work-planning",
           "index": 1
+        },
+        {
+          "ctx": "workforce-scheduling",
+          "index": 0
         }
       ],
       "opportunities": [

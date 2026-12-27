@@ -1,0 +1,405 @@
+{
+  "context": "workforce-scheduling",
+  "oneLine": "Decides who works when: shift calendar, qualifications, work rules, time off and rosters, then checks the roster against the labour plan and real attendance.",
+  "pivotal": [
+    "ShiftScheduled",
+    "SchedulePublished",
+    "CoverageGapDetected",
+    "ScheduleAdherenceMissed"
+  ],
+  "rows": [
+    {
+      "title": "Define a shift pattern",
+      "story": "A planner describes a repeating shift at a site: its hours, days and breaks. Changing or retiring a pattern leaves the shifts already scheduled from it as they were.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "command": {
+        "name": "DefinePattern",
+        "operationId": "definePattern"
+      },
+      "aggregate": "ShiftPattern",
+      "evidence": [
+        "internal/application/usecases/patterns.go",
+        "internal/domain/calendar/pattern.go",
+        "docs/adr/0005-shift-calendar-model.md"
+      ]
+    },
+    {
+      "title": "Put shifts on the calendar",
+      "story": "A planner schedules a pattern over a range of dates, all or nothing. A date that already has that shift is skipped. A one-off shift can be added too.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "reads": [
+        "Shift patterns",
+        "Work rules of the site"
+      ],
+      "command": {
+        "name": "ScheduleRange",
+        "operationId": "scheduleRange"
+      },
+      "aggregate": "ScheduledShift",
+      "events": [
+        "ShiftScheduled"
+      ],
+      "then": [
+        {
+          "system": "warehouse-planning",
+          "does": "keeps the shift's hours so a labour plan can take its window from the calendar"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/shifts.go",
+        "internal/domain/calendar/shift.go",
+        "internal/domain/calendar/events.go"
+      ]
+    },
+    {
+      "title": "Move a shift that has not started",
+      "story": "A planner changes the hours or breaks of a shift on the same date. The shift is announced again in full with a newer version.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "command": {
+        "name": "RescheduleShift",
+        "operationId": "rescheduleShift"
+      },
+      "aggregate": "ScheduledShift",
+      "events": [
+        "ShiftScheduled"
+      ],
+      "then": [
+        {
+          "system": "warehouse-planning",
+          "does": "replaces its copy of the shift with the newer version"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/shifts.go",
+        "internal/domain/calendar/shift_commands.go"
+      ]
+    },
+    {
+      "title": "Cancel a shift",
+      "story": "A planner cancels a shift with a reason. A cancellation is final. Nobody is taken off the roster automatically.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "command": {
+        "name": "CancelShift",
+        "operationId": "cancelShift"
+      },
+      "aggregate": "ScheduledShift",
+      "events": [
+        "ShiftCancelled"
+      ],
+      "then": [
+        {
+          "system": "warehouse-planning",
+          "does": "marks the shift cancelled in its copy"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/shifts.go",
+        "internal/domain/calendar/events.go",
+        "docs/adr/0013-work-schedule.md"
+      ]
+    },
+    {
+      "title": "Set the work rules of a site",
+      "story": "An operator sets the longest shift, the rest between shifts, weekly minutes, days in a row and notice for a site. The whole policy is replaced and announced. No other context reads it yet.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "command": {
+        "name": "SetWorkRules",
+        "operationId": "setWorkRules"
+      },
+      "aggregate": "WorkRulePolicy",
+      "events": [
+        "WorkRulePolicyChanged"
+      ],
+      "evidence": [
+        "internal/application/usecases/rules.go",
+        "internal/domain/rules/policy.go",
+        "docs/adr/0012-work-rule-policy.md"
+      ]
+    },
+    {
+      "title": "Grant or renew a qualification",
+      "story": "A planner records that an associate holds a qualification, with the dates it is valid. Each grant or renewal is announced with a newer version.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "reads": [
+        "Work profile"
+      ],
+      "command": {
+        "name": "GrantQualification",
+        "operationId": "grantQualification"
+      },
+      "aggregate": "WorkProfile",
+      "events": [
+        "QualificationGranted"
+      ],
+      "then": [
+        {
+          "system": "workforce-management",
+          "does": "keeps the newest copy per associate for its assignment checks"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/profiles.go",
+        "internal/domain/profile/qualifications.go",
+        "docs/adr/0010-work-profile-and-qualifications.md"
+      ]
+    },
+    {
+      "title": "Revoke a qualification",
+      "story": "A planner takes a qualification away from an associate, and the removal is announced.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "command": {
+        "name": "RevokeQualification",
+        "operationId": "revokeQualification"
+      },
+      "aggregate": "WorkProfile",
+      "events": [
+        "QualificationRevoked"
+      ],
+      "then": [
+        {
+          "system": "workforce-management",
+          "does": "marks the qualification revoked in its copy"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/profiles.go",
+        "internal/domain/profile/events.go"
+      ]
+    },
+    {
+      "title": "Approve time off",
+      "story": "A planner approves a request for time off. It is refused while the associate is on a published roster in that window. From then on the roster refuses assignments inside it.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "reads": [
+        "Published assignments"
+      ],
+      "command": {
+        "name": "ApproveTimeOff",
+        "operationId": "approveTimeOff"
+      },
+      "aggregate": "Request",
+      "events": [
+        "TimeOffApproved"
+      ],
+      "evidence": [
+        "internal/application/usecases/timeoff.go",
+        "internal/domain/timeoff/request.go",
+        "docs/adr/0018-time-off-requests.md"
+      ]
+    },
+    {
+      "title": "Assign an associate to a shift",
+      "story": "A planner puts an associate on a shift of a draft or published roster, inside the work rules, qualifications and time off. On a published roster the change is announced at once.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "reads": [
+        "Scheduled shifts",
+        "Qualifications",
+        "Work rules",
+        "Approved time off"
+      ],
+      "command": {
+        "name": "AssignAssociate",
+        "operationId": "assignAssociate"
+      },
+      "aggregate": "WorkSchedule",
+      "events": [
+        "AssociateScheduled",
+        "CoverageGapDetected"
+      ],
+      "evidence": [
+        "internal/application/usecases/schedules_commands.go",
+        "internal/domain/schedule/schedule.go",
+        "docs/adr/0013-work-schedule.md"
+      ]
+    },
+    {
+      "title": "Publish the roster",
+      "story": "A planner, or an agent publishing an approved roster, publishes it whole. Every assignment is judged again; one broken rule refuses it all. Each assignment is announced.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "reads": [
+        "Scheduled shifts",
+        "Qualifications",
+        "Work rules",
+        "Approved time off"
+      ],
+      "command": {
+        "name": "PublishSchedule",
+        "operationId": "publishSchedule"
+      },
+      "aggregate": "WorkSchedule",
+      "events": [
+        "SchedulePublished",
+        "AssociateScheduled",
+        "CoverageGapDetected"
+      ],
+      "evidence": [
+        "internal/application/usecases/schedules_commands.go",
+        "internal/domain/schedule/publish.go",
+        "docs/adr/0015-mcp-inbound-adapter.md"
+      ]
+    },
+    {
+      "title": "Take an associate off a shift",
+      "story": "A planner removes an assignment. On a published roster this is an announced amendment, and the coverage of the shift is worked out again.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "command": {
+        "name": "UnassignAssociate",
+        "operationId": "unassignAssociate"
+      },
+      "aggregate": "WorkSchedule",
+      "events": [
+        "AssociateUnscheduled",
+        "CoverageGapDetected"
+      ],
+      "evidence": [
+        "internal/application/usecases/schedules_commands.go",
+        "internal/domain/schedule/events.go"
+      ]
+    },
+    {
+      "title": "Check the roster covers the labour plan",
+      "story": "warehouse-planning commits the heads a path needs in a shift. They are compared with the published roster, and a new or changed shortfall is announced, including its return to zero.",
+      "trigger": {
+        "kind": "external",
+        "system": "warehouse-planning",
+        "event": "LabourPlanCommitted"
+      },
+      "policy": "Whenever a newer labour plan line arrives, keep it and work out the coverage again",
+      "reads": [
+        "Published and draft assignments"
+      ],
+      "updates": [
+        "Required heads",
+        "Coverage per shift and path"
+      ],
+      "command": {
+        "name": "RecordLabourRequirement",
+        "via": "policy"
+      },
+      "aggregate": "Row",
+      "events": [
+        "CoverageGapDetected"
+      ],
+      "evidence": [
+        "internal/adapters/inbound/kafka/labour_plan_consumer.go",
+        "internal/application/usecases/coverage_record.go",
+        "internal/domain/coverage/gap.go",
+        "docs/adr/0014-coverage-and-the-labour-plan-copy.md"
+      ]
+    },
+    {
+      "title": "Match who turned up with the roster",
+      "story": "The floor reports that an associate started or ended a shift. The fact is matched to a published assignment, and a late start is announced.",
+      "trigger": {
+        "kind": "external",
+        "system": "workforce-management",
+        "event": "AssociateShiftStarted"
+      },
+      "policy": "Whenever an associate starts or ends a shift, judge the assignments it can touch",
+      "reads": [
+        "Published assignments"
+      ],
+      "updates": [
+        "Attendance facts",
+        "Adherence per assignment"
+      ],
+      "command": {
+        "name": "RecordAttendance",
+        "via": "policy"
+      },
+      "aggregate": "Row",
+      "events": [
+        "ScheduleAdherenceMissed"
+      ],
+      "evidence": [
+        "internal/adapters/inbound/kafka/attendance_consumer.go",
+        "internal/application/usecases/adherence_attendance.go",
+        "internal/domain/adherence/match.go",
+        "docs/adr/0016-schedule-adherence.md"
+      ]
+    },
+    {
+      "title": "Flag a no-show",
+      "story": "A periodic sweep finds assignments whose start is long past with nothing from the floor and announces a no-show. It runs only when attendance facts are being collected.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Attendance sweep"
+      },
+      "policy": "Whenever a started window has no clock-in past the allowed delay, mark a no-show",
+      "command": {
+        "name": "SweepAdherence",
+        "via": "timer"
+      },
+      "aggregate": "Row",
+      "events": [
+        "ScheduleAdherenceMissed"
+      ],
+      "evidence": [
+        "internal/application/usecases/adherence_sweep.go",
+        "internal/application/housekeeping/adherence_sweep.go",
+        "docs/adr/0016-schedule-adherence.md"
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "text": "Coverage gaps, missed attendance, rosters, time off and work rules are announced, but no other context reads them yet.",
+      "evidence": "docs/before-first-release.md"
+    },
+    {
+      "text": "Labour plans that name no scheduled shift are listed as unmatched and feed no coverage, so no gap is announced for them.",
+      "evidence": "docs/adr/0014-coverage-and-the-labour-plan-copy.md"
+    },
+    {
+      "text": "A cancelled or moved shift takes nobody off the roster. A draft finds out at publication; a published roster keeps the assignment.",
+      "evidence": "docs/adr/0013-work-schedule.md"
+    },
+    {
+      "text": "Cancelling approved time off announces nothing, so a reader of approvals could not learn that the window ended.",
+      "evidence": "docs/adr/0018-time-off-requests.md"
+    },
+    {
+      "text": "The service has no deployment chart yet.",
+      "evidence": "docs/adr/0017-observability-standard.md"
+    }
+  ],
+  "opportunities": [
+    {
+      "text": "Replace the one-for-one agent read tools with fewer, intent-level ones before the first release.",
+      "evidence": "docs/before-first-release.md"
+    }
+  ]
+}

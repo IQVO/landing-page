@@ -349,7 +349,7 @@
     },
     {
       "title": "Keep the tracking numbers",
-      "story": "Shipping-and-tracking issues the labels. Linehaul keeps each tracking number on the group's record; a voided label removes its number but keeps the booking.",
+      "story": "Shipping-and-tracking issues the labels. Linehaul keeps each tracking number on the group's record, and the delivery station the label names. A voided label removes both but keeps the booking.",
       "trigger": {
         "kind": "external",
         "system": "shipping-and-tracking",
@@ -357,7 +357,8 @@
       },
       "policy": "Whenever a label is issued or voided, add or remove its tracking number on the group's record",
       "updates": [
-        "Expected volume"
+        "Expected volume",
+        "Package destinations"
       ],
       "command": {
         "name": "HandleLabelIssued",
@@ -387,7 +388,7 @@
     },
     {
       "title": "Add a package to the load",
-      "story": "An operator scans a package onto an open load. A package can be on only one open load, and the load cannot exceed the departure's capacity. On a truck or flight (not a pickup) the package also takes a seat.",
+      "story": "An operator scans a package onto an open load. It can be on only one open load, not inside an open or closed container, and the load cannot exceed the departure's capacity. On a truck or flight it also takes a seat.",
       "trigger": {
         "kind": "actor",
         "name": "Operator"
@@ -400,6 +401,90 @@
       "evidence": [
         "internal/application/usecases/loads.go",
         "internal/domain/load/load.go"
+      ]
+    },
+    {
+      "title": "Publish a sort centre's plan for a day",
+      "story": "A planner maps each delivery station to one truck or flight and a sort position. Publishing again replaces the whole plan; the same entries change nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Planner"
+      },
+      "reads": [
+        "Departures of the sort centre",
+        "Lane and node copies"
+      ],
+      "command": {
+        "name": "PublishSortPlan",
+        "operationId": "publishSortPlan"
+      },
+      "aggregate": "Plan",
+      "events": [
+        "SortPlanPublished"
+      ],
+      "evidence": [
+        "internal/application/usecases/sortplans.go",
+        "internal/domain/sortplan/sortplan.go",
+        "docs/adr/0021-sort-plans-containers-and-misroutes.md"
+      ]
+    },
+    {
+      "title": "Pack a bag, cage or pallet for one station",
+      "story": "At a sort centre an operator opens a container for a station that today's plan serves, scans packages in and closes it with its list of packages.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "reads": [
+        "Today's sort plan"
+      ],
+      "command": {
+        "name": "CloseContainer",
+        "operationId": "closeContainer"
+      },
+      "aggregate": "Container",
+      "events": [
+        "ContainerClosed"
+      ],
+      "evidence": [
+        "internal/application/usecases/containers.go",
+        "internal/domain/container/container.go",
+        "docs/adr/0021-sort-plans-containers-and-misroutes.md"
+      ]
+    },
+    {
+      "title": "Load a whole container onto a load",
+      "story": "An operator loads a closed container onto an open load whose trip serves its station. All its packages go on, or none. On a truck or flight they take seats at once.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Operator"
+      },
+      "reads": [
+        "Sort plan of the departure's date"
+      ],
+      "command": {
+        "name": "LoadContainer",
+        "operationId": "loadContainer"
+      },
+      "aggregate": "Container",
+      "events": [
+        "ContainerLoaded",
+        "DepartureCapacityChanged"
+      ],
+      "then": [
+        {
+          "system": "delivery-promise",
+          "does": "updates the room left on its copy of the departure"
+        },
+        {
+          "system": "order-sourcing",
+          "does": "updates the room left on its copy of the departure"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/load_containers.go",
+        "internal/domain/container/container.go",
+        "docs/adr/0021-sort-plans-containers-and-misroutes.md"
       ]
     },
     {
@@ -499,6 +584,14 @@
     {
       "text": "A closed lane now moves its bookings, but a node whose only outbound lane closes gets no new pickups: its bookings fail and wait until a lane opens again.",
       "evidence": "docs/adr/0018-a-closed-lane-cancels-its-departures.md"
+    },
+    {
+      "text": "A package sorted to the wrong station is not caught: the planned misroute refusal and its event are not built yet.",
+      "evidence": "docs/adr/0021-sort-plans-containers-and-misroutes.md"
+    },
+    {
+      "text": "A sort plan is not updated when one of its departures is cancelled; a planner has to publish it again.",
+      "evidence": "docs/adr/0021-sort-plans-containers-and-misroutes.md"
     }
   ]
 }

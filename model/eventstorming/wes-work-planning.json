@@ -219,6 +219,34 @@
       ]
     },
     {
+      "title": "Report each path's open work by cut-off",
+      "story": "On a timer, off by default, each site and path with open work is reported in full: units waiting and released per cut-off and units lately completed. A drained path is reported once.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Backlog report pass"
+      },
+      "policy": "Whenever the pass runs, announce each path's open work as a full snapshot",
+      "command": {
+        "name": "PublishPathBacklog",
+        "via": "timer"
+      },
+      "aggregate": "PathBacklog",
+      "events": [
+        "PathBacklogObserved"
+      ],
+      "then": [
+        {
+          "system": "warehouse-planning",
+          "does": "keeps the newest snapshot to project whether the path beats its cut-offs"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/publish_path_backlog.go",
+        "internal/domain/shared/path_backlog.go",
+        "docs/docs/adr/0060-publish-path-backlog-by-cutoff.md"
+      ]
+    },
+    {
       "title": "Decide how to rebalance a path",
       "story": "A supervisor asks what to do about a path. A flow-fed path over its alarm gets 'throttle upstream'. A release-fed path stuck at its limit with work waiting gets 'reassign labour'. Both are flags only. A rate deviation notice is declared but never raised.",
       "trigger": {
