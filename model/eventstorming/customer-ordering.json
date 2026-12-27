@@ -275,6 +275,31 @@
       ]
     },
     {
+      "title": "Tell the shopper about a disruption delay",
+      "story": "A declared disruption puts a promise at risk. When a group first turns at risk for that reason, a delay notice is decided. By default nobody sends it until the notice policy names someone.",
+      "trigger": {
+        "kind": "external",
+        "system": "delivery-promise",
+        "event": "PromiseAtRisk"
+      },
+      "policy": "Whenever a group turns at risk by a disruption, decide who tells the shopper",
+      "updates": [
+        "Group at-risk signal"
+      ],
+      "command": {
+        "name": "ApplyPromiseAtRisk",
+        "via": "policy"
+      },
+      "aggregate": "Policy",
+      "events": [
+        "ShopperNoticeDecided"
+      ],
+      "evidence": [
+        "internal/application/usecases/consume_promise_risk.go",
+        "docs/adr/0024-disruption-delay-notice-family.md"
+      ]
+    },
+    {
       "title": "Mark a group in fulfilment",
       "story": "order-sourcing locks the group to a node. The group moves from Promised to Locked and the assignment is linked to it.",
       "trigger": {
@@ -499,6 +524,47 @@
         "internal/application/usecases/consume_pickup.go",
         "docs/adr/0016-checkout-to-a-pickup-point.md"
       ]
+    },
+    {
+      "title": "Ask for a later delivery day (not wired yet)",
+      "story": "The agreed message for moving a shipment group to a later day, or holding it, at most 7 days ahead. No route or code sends it yet. last-mile-delivery is already able to answer it.",
+      "trigger": {
+        "kind": "event",
+        "event": "DeliveryChangeRequested"
+      },
+      "policy": "Whenever a delivery change is requested, ask last-mile to hold the group",
+      "then": [
+        {
+          "system": "last-mile-delivery",
+          "does": "holds the package if it has not reached the station, and says accepted or refused"
+        }
+      ],
+      "evidence": [
+        "internal/domain/customerorder/delivery_change_events.go",
+        "docs/adr/0023-delivery-changes-after-checkout.md"
+      ]
+    },
+    {
+      "title": "Record the answer to a delivery change (not wired yet)",
+      "story": "The planned end of a change: applied if the hold is accepted, refused with a reason if not. Nothing records or sends either answer yet, and no one consumes the replies from last-mile-delivery here.",
+      "trigger": {
+        "kind": "event",
+        "event": "DeliveryChangeRequested"
+      },
+      "policy": "Whenever the hold is answered, mark the change applied or refused",
+      "command": {
+        "name": "RecordDeliveryChangeAnswer",
+        "via": "policy"
+      },
+      "aggregate": "DeliveryChange",
+      "events": [
+        "DeliveryChangeApplied",
+        "DeliveryChangeRefused"
+      ],
+      "evidence": [
+        "internal/domain/customerorder/delivery_change_events.go",
+        "docs/adr/0023-delivery-changes-after-checkout.md"
+      ]
     }
   ],
   "hotspots": [
@@ -521,6 +587,14 @@
     {
       "text": "The ship-to route is called restricted, but the fleet has no authentication and none is planned here.",
       "evidence": "docs/docs/ddd/bounded-context-canvas.md"
+    },
+    {
+      "text": "Delivery changes after checkout are only agreed message shapes: no route, state or sender exists, and the answers from last-mile-delivery are not consumed.",
+      "evidence": "docs/adr/0023-delivery-changes-after-checkout.md"
+    },
+    {
+      "text": "A window moved at the shopper's request would still decide a delay notice. That must be fixed before delivery changes are turned on.",
+      "evidence": "docs/adr/0023-delivery-changes-after-checkout.md"
     }
   ],
   "opportunities": [

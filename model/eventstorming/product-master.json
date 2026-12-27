@@ -1,6 +1,6 @@
 {
   "context": "product-master",
-  "oneLine": "Owns what a SKU is: its description, handling class, unit size and pack levels with their barcodes (GTINs). Other contexts keep copies.",
+  "oneLine": "Owns what a SKU is: description, handling class, size, pack levels with barcodes (GTINs), stacking and shelf life. Other contexts keep copies.",
   "pivotal": [
     "ProductRegistered",
     "ProductClassified",
@@ -93,6 +93,10 @@
         {
           "system": "returns-processing",
           "does": "keeps a copy of each SKU's handling class"
+        },
+        {
+          "system": "outbound-shipping",
+          "does": "keeps a copy to keep unlike goods off the same pallet"
         }
       ],
       "evidence": [
@@ -195,6 +199,10 @@
         {
           "system": "network-inventory-planning",
           "does": "keeps a pack-level view"
+        },
+        {
+          "system": "outbound-shipping",
+          "does": "keeps pack levels to find the product of a case on a pallet"
         }
       ],
       "evidence": [
@@ -256,6 +264,10 @@
         {
           "system": "pick-face-replenishment",
           "does": "ends the level in its copy of the pack levels"
+        },
+        {
+          "system": "outbound-shipping",
+          "does": "drops the retired level's stacking from its copy"
         }
       ],
       "evidence": [
@@ -290,8 +302,56 @@
       ]
     },
     {
+      "title": "Declare how a case or inner may be stacked",
+      "story": "The steward states whether an active case or inner pack must stay upright and how much weight it bears on top. Retiring the level ends the declaration.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Master-data steward"
+      },
+      "command": {
+        "name": "DeclareStacking",
+        "operationId": "declarePackLevelStacking"
+      },
+      "aggregate": "Product",
+      "events": [
+        "ProductStackingDeclared"
+      ],
+      "then": [
+        {
+          "system": "outbound-shipping",
+          "does": "keeps a copy to stack pallets, when its product feed is on"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/stacking.go",
+        "internal/domain/product/stacking.go",
+        "docs/adr/0019-stackability-and-orientation-are-declared-per-pack-level.md"
+      ]
+    },
+    {
+      "title": "Declare a product's shelf life",
+      "story": "The steward states what the date on the goods means and how many days must remain at receipt and at shipping, or that the product has no date. A new rule replaces the whole old one.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Master-data steward"
+      },
+      "command": {
+        "name": "DeclareShelfLife",
+        "operationId": "declareProductShelfLife"
+      },
+      "aggregate": "Product",
+      "events": [
+        "ProductShelfLifeDeclared"
+      ],
+      "evidence": [
+        "internal/application/usecases/shelf_life.go",
+        "internal/domain/product/shelf_life.go",
+        "docs/adr/0020-shelf-life-is-declared-per-product.md"
+      ]
+    },
+    {
       "title": "Feed the data quality report",
-      "story": "Each unit event is also written to a separate stream. A reporting service folds it into a data quality view: how many SKUs are registered, classified, sized and measured.",
+      "story": "Product events are also written to a separate stream. A reporting service folds them into a data quality view: how many SKUs are registered, classified, sized and measured.",
       "trigger": {
         "kind": "event",
         "event": "ProductMeasured"
@@ -326,6 +386,10 @@
     {
       "text": "After the publisher gives up on a stuck message, later ones overtake it, even for the same SKU. Consumers rely on the version to cope.",
       "evidence": "docs/adr/0007-outbox-relay-attempt-cap.md"
+    },
+    {
+      "text": "No context enforces shelf life yet: nothing that receives or ships goods reads the rule, and a declared rule cannot be withdrawn, only replaced.",
+      "evidence": "docs/adr/0020-shelf-life-is-declared-per-product.md"
     }
   ],
   "opportunities": [

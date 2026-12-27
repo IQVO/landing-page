@@ -1,6 +1,6 @@
 {
   "context": "outbound-shipping",
-  "oneLine": "Turns manifested packages into loads for a carrier cutoff, tracks them onto the truck, and confirms the shipment when the truck leaves.",
+  "oneLine": "Turns manifested packages into loads for a carrier cutoff, tracks them onto the truck, confirms the shipment on departure and advises receivers and pallet builds.",
   "pivotal": [
     "LoadPlanned",
     "LoadClosed",
@@ -150,6 +150,42 @@
       ]
     },
     {
+      "title": "Say who receives an order, and what they need",
+      "story": "An operator names the receiver of an order and keeps that receiver's profile: whether it needs a despatch advice, and its label format. Only a location number is stored.",
+      "trigger": {
+        "kind": "actor",
+        "name": "B2B operator"
+      },
+      "command": {
+        "name": "PutReceiverProfile",
+        "operationId": "putReceiverProfile"
+      },
+      "aggregate": "Profile",
+      "evidence": [
+        "internal/application/usecases/receivers.go",
+        "internal/domain/receiverprofile/profile.go",
+        "docs/adr/0019-shipping-unit-identity-receiver-profiles-despatch-advice.md"
+      ]
+    },
+    {
+      "title": "Give a package its shipping number",
+      "story": "An operator assigns each package one shipping-unit number (SSCC); asking again returns the same one. An optional switch, off by default, keeps a load open while a needed number is missing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Dock operator"
+      },
+      "command": {
+        "name": "AssignSSCC",
+        "operationId": "assignPackageSscc"
+      },
+      "aggregate": "ShippingPackage",
+      "evidence": [
+        "internal/application/usecases/assign_sscc.go",
+        "internal/application/usecases/label_gate.go",
+        "docs/adr/0019-shipping-unit-identity-receiver-profiles-despatch-advice.md"
+      ]
+    },
+    {
       "title": "Stage a package",
       "story": "A dock operator scans a package into a staging spot, ready for its truck. Only a staging location of the package's own site is accepted.",
       "trigger": {
@@ -214,6 +250,72 @@
       "evidence": [
         "internal/application/usecases/scan_package.go",
         "internal/domain/shippingpackage/commands.go"
+      ]
+    },
+    {
+      "title": "Keep the product facts for pallets",
+      "story": "When switched on, shipping keeps its own copy of pack levels, how much each case can bear and how products are classified, so it can stack and separate them.",
+      "trigger": {
+        "kind": "external",
+        "system": "product-master",
+        "event": "ProductStackingDeclared"
+      },
+      "policy": "Whenever a pack level, stacking or classification fact arrives, keep the newest version",
+      "updates": [
+        "Product facts"
+      ],
+      "command": {
+        "name": "ApplyProductFacts",
+        "via": "policy"
+      },
+      "evidence": [
+        "internal/application/usecases/apply_product_facts.go",
+        "internal/adapters/inbound/kafka/product_consumer.go",
+        "docs/adr/0020-pallet-build-plans-and-load-sequence.md"
+      ]
+    },
+    {
+      "title": "Set a site's pallet limits",
+      "story": "A supervisor sets how high and heavy a pallet may be at a site. A site without these limits gets no pallet planning.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Dock supervisor"
+      },
+      "command": {
+        "name": "PutPalletPolicy",
+        "operationId": "putPalletPolicy"
+      },
+      "aggregate": "Policy",
+      "evidence": [
+        "internal/application/usecases/pallet_policy.go",
+        "internal/domain/palletpolicy/policy.go",
+        "docs/adr/0020-pallet-build-plans-and-load-sequence.md"
+      ]
+    },
+    {
+      "title": "Plan the pallets of a load",
+      "story": "An operator asks how to stack a planned or loading load: which packages go on which pallet, in what loading order, and which cannot be placed. It is advice and changes nothing.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Dock operator"
+      },
+      "reads": [
+        "Product facts",
+        "Site's pallet limits",
+        "Receivers and stop order"
+      ],
+      "command": {
+        "name": "BuildPalletPlan",
+        "operationId": "buildPalletPlan"
+      },
+      "aggregate": "Plan",
+      "events": [
+        "PalletBuildPlanned"
+      ],
+      "evidence": [
+        "internal/application/usecases/build_pallet_plan.go",
+        "internal/domain/palletplan/build.go",
+        "docs/adr/0020-pallet-build-plans-and-load-sequence.md"
       ]
     },
     {
@@ -347,6 +449,53 @@
       ]
     },
     {
+      "title": "Send the despatch advice",
+      "story": "On ship-confirm, each receiver that needs one gets an advice of the shipped units and lines. If a unit lacks a number or lines, the advice is held as incomplete and nothing is sent.",
+      "trigger": {
+        "kind": "event",
+        "event": "ShipmentConfirmed"
+      },
+      "policy": "Whenever a shipment is confirmed, build the advice of each receiver that requires one",
+      "reads": [
+        "Receiver profiles"
+      ],
+      "command": {
+        "name": "IssueDespatchAdvice",
+        "via": "policy"
+      },
+      "aggregate": "Advice",
+      "events": [
+        "DespatchAdviceIssued"
+      ],
+      "evidence": [
+        "internal/application/usecases/despatch.go",
+        "internal/application/usecases/ship_confirmer.go",
+        "internal/domain/despatchadvice/advice.go",
+        "docs/adr/0019-shipping-unit-identity-receiver-profiles-despatch-advice.md"
+      ]
+    },
+    {
+      "title": "Complete a held despatch advice",
+      "story": "After the missing shipping numbers are assigned, an operator asks to complete the load's held advices. Each one now complete is sent once and never changes again.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Dock operator"
+      },
+      "command": {
+        "name": "CompleteDespatchAdvices",
+        "operationId": "completeDespatchAdvices"
+      },
+      "aggregate": "Advice",
+      "events": [
+        "DespatchAdviceIssued"
+      ],
+      "evidence": [
+        "internal/application/usecases/despatch.go",
+        "internal/domain/despatchadvice/advice.go",
+        "docs/adr/0019-shipping-unit-identity-receiver-profiles-despatch-advice.md"
+      ]
+    },
+    {
       "title": "Flag packages left behind at departure",
       "story": "If the truck leaves before the load was closed, nothing is confirmed. Every package that was not loaded is flagged as having missed its load, once, and a supervisor decides.",
       "trigger": {
@@ -442,6 +591,14 @@
     {
       "text": "An order split over two loads yields two shipment events. Whether the retail network accepts a partial confirmation is still unchecked.",
       "evidence": "docs/adr/0004-shipment-confirmed-replaces-the-manual-network-confirmation.md"
+    },
+    {
+      "text": "A package manifested without its lines leaves its receiver's despatch advice incomplete for good.",
+      "evidence": "docs/adr/0019-shipping-unit-identity-receiver-profiles-despatch-advice.md"
+    },
+    {
+      "text": "A pallet plan is only advice: nothing holds staging or loading to it, and only case packages with dimensions can be placed.",
+      "evidence": "docs/adr/0020-pallet-build-plans-and-load-sequence.md"
     }
   ],
   "opportunities": [
@@ -450,8 +607,8 @@
       "evidence": "docs/adr/0001-outbound-shipping-bounded-context.md"
     },
     {
-      "text": "Pallets, load sequencing and a master bill of lading are deliberately deferred; version one ships packages only.",
-      "evidence": "docs/adr/0001-outbound-shipping-bounded-context.md"
+      "text": "A pallet shipping number and a pallet level in the despatch advice are named as the next increment.",
+      "evidence": "docs/adr/0020-pallet-build-plans-and-load-sequence.md"
     }
   ]
 }

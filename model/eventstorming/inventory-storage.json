@@ -478,6 +478,115 @@
       ]
     },
     {
+      "title": "Ask for a bin to be counted",
+      "story": "Inventory control raises a count task for a bin. A bin has at most one open task, so asking again returns it. A task never moves stock.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Inventory control"
+      },
+      "command": {
+        "name": "Raise",
+        "operationId": "raiseCountTask"
+      },
+      "aggregate": "Task",
+      "events": [
+        "CountTaskRaised"
+      ],
+      "evidence": [
+        "internal/application/usecases/count_tasks.go",
+        "internal/domain/count/task.go",
+        "docs/docs/adr/0063-count-tasks-and-count-policies.md"
+      ]
+    },
+    {
+      "title": "Raise a recount automatically",
+      "story": "Where the site policy turns it on, a low level after a pick or a surplus found by a count opens a count task. All triggers are off by default and need exact shortfall counting.",
+      "trigger": {
+        "kind": "event",
+        "event": "BinStockLevelChanged"
+      },
+      "policy": "Whenever a pick runs a bin low, or a count finds a surplus, open a count task",
+      "reads": [
+        "Site count policy"
+      ],
+      "command": {
+        "name": "RaiseCountTask",
+        "via": "policy"
+      },
+      "aggregate": "Task",
+      "events": [
+        "CountTaskRaised"
+      ],
+      "evidence": [
+        "internal/application/usecases/count_tasks.go",
+        "internal/application/usecases/bin_level_emitter.go",
+        "docs/docs/adr/0063-count-tasks-and-count-policies.md"
+      ]
+    },
+    {
+      "title": "Raise a count from an outside observation",
+      "story": "Someone reports how many units they saw in a bin. Differences are answered back, and the site policy may open a count task. The ledger is not changed.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Floor operator"
+      },
+      "command": {
+        "name": "Observe",
+        "operationId": "recordCountObservations"
+      },
+      "aggregate": "Task",
+      "events": [
+        "CountTaskRaised"
+      ],
+      "evidence": [
+        "internal/application/usecases/count_observation.go",
+        "docs/docs/adr/0063-count-tasks-and-count-policies.md"
+      ]
+    },
+    {
+      "title": "Raise counts that are due by the calendar",
+      "story": "Where a site sets a counting interval, a background pass opens tasks for occupied bins not counted or tasked within it. The pass is off unless its interval is configured.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Cadence sweep"
+      },
+      "policy": "Every pass, open a count task for each bin overdue for a count",
+      "command": {
+        "name": "SweepCadence",
+        "via": "timer"
+      },
+      "aggregate": "Task",
+      "events": [
+        "CountTaskRaised"
+      ],
+      "evidence": [
+        "internal/application/usecases/count_cadence.go",
+        "docs/docs/adr/0063-count-tasks-and-count-policies.md"
+      ]
+    },
+    {
+      "title": "Close the count task of a counted bin",
+      "story": "Counting a bin completes its open task in the same step, as matching, short or over.",
+      "trigger": {
+        "kind": "event",
+        "event": "CycleCountCompleted"
+      },
+      "policy": "Whenever a bin is counted, complete its open count task",
+      "command": {
+        "name": "CompleteCountTask",
+        "via": "policy"
+      },
+      "aggregate": "Task",
+      "events": [
+        "CountTaskCompleted"
+      ],
+      "evidence": [
+        "internal/application/usecases/count_tasks.go",
+        "internal/application/usecases/run_cycle_count.go",
+        "docs/docs/adr/0063-count-tasks-and-count-policies.md"
+      ]
+    },
+    {
       "title": "Hold origin stock for a transfer",
       "story": "Network planning asks this site to give up stock for a transfer line. The stock is held and the answer, allocated or rejected with a reason, is recorded exactly once per line.",
       "trigger": {
@@ -603,8 +712,8 @@
       "evidence": "docs/docs/ecosystem/context-map.md"
     },
     {
-      "text": "Short picks are not modelled: a task carries no quantity, so a confirmed line is picked in full.",
-      "evidence": "docs/docs/adr/0035-confirm-pick-from-task-completed.md"
+      "text": "A floor short pick can now be reported upstream, but this context does not hear it: no count is raised and the reservation is recovered by hand.",
+      "evidence": "docs/docs/adr/0063-count-tasks-and-count-policies.md"
     },
     {
       "text": "A count that is short on one product and over on another with the same total reports no discrepancy. Shortfalls are only judged for the whole bin.",
@@ -613,6 +722,10 @@
     {
       "text": "A hold reaches only units still waiting to be stowed. The stowed rest stays usable stock until a person decides on the case it opens.",
       "evidence": "docs/docs/adr/0058-receiving-holds-become-held-stock.md"
+    },
+    {
+      "text": "A count task cannot be cancelled, and no other context consumes the task events yet.",
+      "evidence": "docs/docs/adr/0063-count-tasks-and-count-policies.md"
     }
   ],
   "opportunities": [

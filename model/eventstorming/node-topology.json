@@ -307,7 +307,7 @@
     },
     {
       "title": "Declare the carbon a lane emits",
-      "story": "A planner states the carbon, in grams of CO2-equivalent, of moving one package-unit across an open lane on one departure. A newer declaration replaces the previous one. Nothing reads it yet.",
+      "story": "A planner states the carbon, in grams of CO2-equivalent, of moving one package-unit across an open lane on one departure. A newer declaration replaces the previous one.",
       "trigger": {
         "kind": "actor",
         "name": "Network-ops planner"
@@ -324,6 +324,12 @@
         "internal/application/usecases/lanes.go",
         "internal/domain/lane/lane.go",
         "docs/adr/0018-lane-emission-declaration.md"
+      ],
+      "then": [
+        {
+          "system": "order-sourcing",
+          "does": "keeps the latest figure per lane and estimates the carbon of candidate paths"
+        }
       ]
     },
     {
@@ -344,11 +350,15 @@
       "then": [
         {
           "system": "linehaul-transportation",
-          "does": "schedules no new departure on the lane"
+          "does": "cancels the lane's future departures and moves or fails their bookings"
         },
         {
           "system": "delivery-promise",
           "does": "marks the lane closed in its network graph"
+        },
+        {
+          "system": "order-sourcing",
+          "does": "closes the lane in its network copy"
         }
       ],
       "evidence": [
@@ -397,6 +407,102 @@
         "internal/application/usecases/servicearea.go",
         "internal/domain/servicearea/servicearea.go"
       ]
+    },
+    {
+      "title": "Declare a disruption",
+      "story": "A planner warns that nodes, lanes or regions will run late between two times, by so many minutes: weather, strike, closure or other. No node or lane changes status.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Network-ops planner"
+      },
+      "reads": [
+        "Known nodes, lanes and regions"
+      ],
+      "command": {
+        "name": "DeclareDisruption",
+        "operationId": "declareDisruption"
+      },
+      "aggregate": "Disruption",
+      "events": [
+        "DisruptionDeclared"
+      ],
+      "then": [
+        {
+          "system": "delivery-promise",
+          "does": "delays offers and flags promises now too late, where the policy applies disruptions"
+        },
+        {
+          "system": "order-sourcing",
+          "does": "prefers paths that avoid it, when the sourcing policy says so"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/disruptions.go",
+        "internal/domain/disruption/disruption.go",
+        "docs/adr/0024-disruption-declarations.md"
+      ]
+    },
+    {
+      "title": "Revise a disruption",
+      "story": "A planner replaces the affected places, the times and the expected delay under a higher revision number. The kind stays, and an ended disruption cannot be revised.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Network-ops planner"
+      },
+      "command": {
+        "name": "ReviseDisruption",
+        "operationId": "reviseDisruption"
+      },
+      "aggregate": "Disruption",
+      "events": [
+        "DisruptionRevised"
+      ],
+      "then": [
+        {
+          "system": "delivery-promise",
+          "does": "keeps the higher revision and re-judges the promises it holds at risk"
+        },
+        {
+          "system": "order-sourcing",
+          "does": "keeps the higher revision in its copy"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/disruptions.go",
+        "internal/domain/disruption/disruption.go",
+        "docs/adr/0024-disruption-declarations.md"
+      ]
+    },
+    {
+      "title": "End a disruption",
+      "story": "A planner ends a disruption early, for good. One whose time simply runs out raises nothing: each reader honours the start and end times itself.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Network-ops planner"
+      },
+      "command": {
+        "name": "EndDisruption",
+        "operationId": "endDisruption"
+      },
+      "aggregate": "Disruption",
+      "events": [
+        "DisruptionEnded"
+      ],
+      "then": [
+        {
+          "system": "delivery-promise",
+          "does": "clears the disruption risk of promises that can make their window again"
+        },
+        {
+          "system": "order-sourcing",
+          "does": "stops steering paths around it"
+        }
+      ],
+      "evidence": [
+        "internal/application/usecases/disruptions.go",
+        "internal/domain/disruption/disruption.go",
+        "docs/adr/0024-disruption-declarations.md"
+      ]
     }
   ],
   "hotspots": [
@@ -415,6 +521,14 @@
     {
       "text": "After repeated failed sends (20 by default) an event is skipped, so a later event of the same node or lane can overtake it.",
       "evidence": "docs/adr/0005-outbox-relay-and-attempt-cap.md"
+    },
+    {
+      "text": "Only promising and sourcing react to a disruption, and both only when a policy switches it on. Linehaul books departures as if there were none.",
+      "evidence": "docs/adr/0024-disruption-declarations.md"
+    },
+    {
+      "text": "A disruption's scope is checked only when declared or revised, and the list keeps every ended one with no filter.",
+      "evidence": "docs/adr/0024-disruption-declarations.md"
     }
   ],
   "opportunities": [

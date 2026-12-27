@@ -51,6 +51,35 @@
       ]
     },
     {
+      "title": "Hold a package back for a later day",
+      "story": "A requested delivery change is accepted if no package has reached the station and the date has not passed. Waves dated earlier then skip it. customer-ordering does not send the request yet.",
+      "trigger": {
+        "kind": "external",
+        "system": "customer-ordering",
+        "event": "DeliveryChangeRequested"
+      },
+      "policy": "Whenever a delivery change is requested, hold the package or refuse with a reason",
+      "reads": [
+        "Package arrivals",
+        "Package stops"
+      ],
+      "command": {
+        "name": "HoldDelivery",
+        "via": "policy"
+      },
+      "aggregate": "Hold",
+      "events": [
+        "DeliveryHoldAccepted",
+        "DeliveryHoldRefused"
+      ],
+      "evidence": [
+        "internal/application/usecases/holds.go",
+        "internal/domain/hold/hold.go",
+        "internal/adapters/inbound/kafka/consumers.go",
+        "docs/adr/0026-delivery-hold-before-induction.md"
+      ]
+    },
+    {
       "title": "Schedule a delivery wave",
       "story": "A station planner opens a wave: an induction cut-off, a delivery window and how many stops it can take. Packages already waiting at the station are taken into it, oldest first.",
       "trigger": {
@@ -87,7 +116,7 @@
     },
     {
       "title": "Take in packages when a load arrives",
-      "story": "When a load reaches a delivery station, each package goes into the earliest wave that still accepts it. A package no wave accepts waits at the station and a deferral is announced.",
+      "story": "When a load reaches a delivery station, each package goes into the earliest wave that accepts it, skipping waves dated before its hold. A package no wave takes waits, and a deferral is announced unless it is still held.",
       "trigger": {
         "kind": "external",
         "system": "linehaul-transportation",
@@ -120,7 +149,8 @@
       "evidence": [
         "internal/application/usecases/consumers.go",
         "internal/application/usecases/induct.go",
-        "internal/domain/history/history.go"
+        "internal/domain/history/history.go",
+        "docs/adr/0026-delivery-hold-before-induction.md"
       ]
     },
     {
@@ -263,8 +293,8 @@
       ]
     },
     {
-      "title": "Plan a partner's route in a wave",
-      "story": "A station planner gives a partner a numbered list of stops from a wave whose induction is closed. The route must fit the van, use only packages of the wave and keep one address in one stop.",
+      "title": "Plan a route in a wave",
+      "story": "A station planner gives a numbered list of stops from a wave with closed induction, with or without a partner. Without one the route stays unassigned, to be offered, and nothing is announced.",
       "trigger": {
         "kind": "actor",
         "name": "Station planner"
@@ -279,7 +309,103 @@
       ],
       "evidence": [
         "internal/application/usecases/routes.go",
-        "internal/domain/route/route_planning.go"
+        "internal/domain/route/route_planning.go",
+        "docs/adr/0025-route-offers-and-the-cascade.md"
+      ]
+    },
+    {
+      "title": "Offer an unassigned route to partners",
+      "story": "A station planner offers the route to a ranked list of partners, one at a time. Each offer has a deadline, 15 minutes by default, never past the delivery window.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Station planner"
+      },
+      "command": {
+        "name": "OfferRoute",
+        "operationId": "offerRoute"
+      },
+      "aggregate": "Route",
+      "events": [
+        "RouteOffered"
+      ],
+      "evidence": [
+        "internal/application/usecases/route_offers.go",
+        "internal/domain/route/route_offer.go",
+        "docs/adr/0025-route-offers-and-the-cascade.md"
+      ]
+    },
+    {
+      "title": "Accept a route offer",
+      "story": "The offered partner accepts. The route is now planned for that partner. There is no login, so whoever holds the offer id can answer it.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Delivery partner"
+      },
+      "command": {
+        "name": "AcceptOffer",
+        "operationId": "acceptRouteOffer"
+      },
+      "aggregate": "Route",
+      "events": [
+        "RouteOfferAccepted",
+        "RoutePlanned"
+      ],
+      "evidence": [
+        "internal/application/usecases/route_offers.go",
+        "internal/domain/route/route_offer.go",
+        "docs/adr/0025-route-offers-and-the-cascade.md"
+      ]
+    },
+    {
+      "title": "Decline a route offer",
+      "story": "The partner declines and the next candidate able to run the route is offered it. With nobody left the route is uncovered for good and its packages are freed.",
+      "trigger": {
+        "kind": "actor",
+        "name": "Delivery partner"
+      },
+      "command": {
+        "name": "DeclineOffer",
+        "operationId": "declineRouteOffer"
+      },
+      "aggregate": "Route",
+      "events": [
+        "RouteOfferDeclined",
+        "RouteOffered",
+        "RouteUncovered",
+        "DeliveryWaveCapacityChanged",
+        "PackageInductionDeferred"
+      ],
+      "evidence": [
+        "internal/application/usecases/route_offers.go",
+        "internal/domain/route/route_offer.go",
+        "docs/adr/0025-route-offers-and-the-cascade.md"
+      ]
+    },
+    {
+      "title": "Expire offers nobody answered",
+      "story": "Every 30 seconds, offers past their deadline or made to a deactivated partner lapse and the next candidate is offered. A route nobody will take, or whose window ended, becomes uncovered.",
+      "trigger": {
+        "kind": "timer",
+        "name": "Offer sweep"
+      },
+      "policy": "Every pass, lapse overdue offers and move on, or mark the route uncovered",
+      "command": {
+        "name": "ExpireRouteOffers",
+        "via": "timer"
+      },
+      "aggregate": "Route",
+      "events": [
+        "RouteOfferExpired",
+        "RouteOffered",
+        "RouteUncovered",
+        "DeliveryWaveCapacityChanged",
+        "PackageInductionDeferred"
+      ],
+      "evidence": [
+        "internal/application/usecases/route_offer_expiry.go",
+        "cmd/api/offer_sweep.go",
+        "internal/domain/route/route_offer_expiry.go",
+        "docs/adr/0025-route-offers-and-the-cascade.md"
       ]
     },
     {
@@ -449,8 +575,12 @@
       "evidence": "docs/adr/0013-stop-eta-window.md"
     },
     {
-      "text": "Service-area assignments are kept but no decision reads them yet.",
-      "evidence": "docs/adr/0002-aggregates-and-invariants.md"
+      "text": "A hold names packages by tracking number: if none is named and the label arrives late, the package is taken in as usual although the hold was accepted.",
+      "evidence": "docs/adr/0026-delivery-hold-before-induction.md"
+    },
+    {
+      "text": "No context consumes the offer, uncovered-route or hold answers yet: a planner must notice an uncovered route and plan a new one.",
+      "evidence": "docs/adr/0025-route-offers-and-the-cascade.md"
     }
   ],
   "opportunities": [
