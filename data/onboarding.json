@@ -1,26 +1,27 @@
 {
- "generatedAt": "2026-12-27T19:07:37.016Z",
+ "generatedAt": "2026-12-28T01:27:37.606Z",
  "gateway": "http://localhost:8000",
+ "availability": "The application service, partner-onboarding, is released and not yet deployed to the study's cluster, and neither are the releases of seller-inbound and vendor-connectivity that open accounts from an approval. To apply today you run the services yourself.",
  "verified": {
-  "at": "2026-12-27T18:56:07Z",
-  "scope": "Builds of origin/develop of the four services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway.",
-  "operations": 31
+  "at": "2026-12-28T01:25:09Z",
+  "scope": "Builds of origin/develop of the 5 services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway. Both accounts were opened by the approval event, not by the manager’s direct calls.",
+  "operations": 37
  },
  "counts": {
-  "operations": 42,
-  "verified": 30,
-  "contexts": 4,
+  "operations": 47,
+  "verified": 35,
+  "contexts": 5,
   "steps": {
-   "vendor": 11,
-   "seller": 12
+   "vendor": 14,
+   "seller": 16
   },
   "registrationSteps": {
-   "vendor": 8,
-   "seller": 1
+   "vendor": 11,
+   "seller": 5
   },
   "registrationByPartner": {
-   "vendor": 5,
-   "seller": 0
+   "vendor": 7,
+   "seller": 3
   },
   "gaps": 8
  },
@@ -35,7 +36,7 @@
   ],
   "partner-manager": [
    "Network partner manager",
-   "The network makes this call for you."
+   "The network makes this call, not you."
   ],
   "network-operator": [
    "Network operator",
@@ -61,6 +62,14 @@
   [
    "Vendor",
    "A company that operates one or more nodes and does the physical work the network asks for."
+  ],
+  [
+   "Application",
+   "A company's request to join as a seller, a vendor or both. A network partner manager reviews it and approves or rejects it."
+  ],
+  [
+   "Partner id",
+   "The id you ask for in your application. Once approved it is your seller id, your vendor id or both."
   ],
   [
    "Node",
@@ -122,21 +131,21 @@
  "gaps": [
   {
    "id": "G1",
-   "usual": "A company registers itself through a sign-up flow.",
-   "here": "Both registration calls are made by a network partner manager.",
-   "means": "You cannot register yourself. Each step on these pages says who makes the call."
+   "usual": "A company registers itself on a sign-up page.",
+   "here": "You apply with a REST call. There is no web form, and the service that takes applications is released but not yet deployed.",
+   "means": "To apply today you call the API against services you run yourself."
   },
   {
    "id": "G2",
-   "usual": "An application is reviewed and then approved or rejected.",
-   "here": "Accounts are created active. There is no application and no review state.",
-   "means": "There is no request status to check."
+   "usual": "The applicant is verified and is told the decision.",
+   "here": "A partner manager reviews the application as you typed it: no identity or document check, and nothing is sent to you.",
+   "means": "Poll your application until it reads APPROVED or REJECTED. A rejection carries its reason."
   },
   {
    "id": "G3",
    "usual": "A developer account, an application, client credentials, tokens and roles.",
    "here": "No authentication on any endpoint, by decision of this study. The caller names itself in the request.",
-   "means": "There is no credentials step. The vendor and seller ids are consistency checks, not security."
+   "means": "There is no credentials step. Nothing stops a caller from making the manager's calls, the approval included, or from reading another applicant's application with its contact data: send fictional contact data. The vendor and seller ids are consistency checks, not security."
   },
   {
    "id": "G4",
@@ -153,7 +162,7 @@
   {
    "id": "G6",
    "usual": "Notifications pushed to the partner.",
-   "here": "The vendor polls. Events stay on the network's internal stream.",
+   "here": "Applicants and vendors poll. Events stay on the network's internal stream.",
    "means": "Build a poller, not a webhook receiver."
   },
   {
@@ -178,7 +187,7 @@
   {
    "id": "errors",
    "title": "Errors are problem documents",
-   "body": "A refusal comes back as application/problem+json with a type, a title, a status and a detail. The type is a short stable name, for example not-found, validation-failed, illegal-transition or concurrent-update. Branch on the type, not on the text."
+   "body": "A refusal comes back as application/problem+json with a type, a title, a status and a detail. The type is a short stable name, for example not-found, validation-failed, illegal-transition or concurrent-update; partner-onboarding writes it as a path, such as /problems/illegal-transition. Branch on the type, not on the text."
   },
   {
    "id": "async",
@@ -188,7 +197,7 @@
   {
    "id": "identity",
    "title": "You name yourself in every call",
-   "body": "There is no authentication. A vendor puts its vendorId in the body of each write and in the query of each read; a seller puts its sellerId in the body. The service checks that what you touch belongs to that id. This is a consistency check, not a security control."
+   "body": "There is no authentication. You choose a partnerId when you apply, and it becomes your sellerId or vendorId. A vendor puts its vendorId in the body of each write and in the query of each read; a seller puts its sellerId in the body. The service checks that what you touch belongs to that id. This is a consistency check, not a security control."
   },
   {
    "id": "paging",
@@ -208,17 +217,30 @@
   {
    "id": "eventual",
    "title": "Services learn about each other a moment later",
-   "body": "The four services share facts through events, not calls. A node activated or a pack level declared a second ago may not be known to the next service yet, so a refusal immediately after set-up can pass on a retry."
+   "body": "The services share facts through events. An application that reads APPROVED, a node activated or a pack level declared a second ago may not be known to the next service yet, so a refusal immediately after can pass on a retry."
   }
  ],
  "contexts": {
+  "partner-onboarding": {
+   "title": "Partner Onboarding API",
+   "purpose": "Where a company applies to join: applications, their review and the decision.",
+   "prefix": "/api/partner-onboarding",
+   "revision": "962267e",
+   "operations": 7,
+   "used": 7,
+   "writes": 5,
+   "writesWithKey": 5,
+   "asyncWrites": 0,
+   "rateLimited": 0,
+   "authenticated": false
+  },
   "seller-inbound": {
    "title": "Seller Inbound API",
    "purpose": "The seller front door: accounts, inbound plans, shipments, cartons and labels.",
    "prefix": "/api/seller-inbound",
-   "revision": "5493499",
+   "revision": "07a2580",
    "operations": 32,
-   "used": 15,
+   "used": 14,
    "writes": 16,
    "writesWithKey": 16,
    "asyncWrites": 0,
@@ -229,9 +251,9 @@
    "title": "Vendor Connectivity API",
    "purpose": "The vendor front door: accounts, nodes, purchase orders, inventory, receipts and returns.",
    "prefix": "/api/vendor-connectivity",
-   "revision": "3cf7782",
+   "revision": "e400ee1",
    "operations": 22,
-   "used": 19,
+   "used": 18,
    "writes": 11,
    "writesWithKey": 11,
    "asyncWrites": 7,
@@ -271,10 +293,12 @@
    "title": "Operate a node for the network",
    "short": "Vendor",
    "who": "A company that runs a building (a fulfilment centre, an inbound cross-dock or a returns centre) and wants the network to send it work.",
-   "outcome": "Your account exists, your node is registered, profiled and active, and you are polling for purchase orders.",
+   "outcome": "Your application is approved, your account exists, your node is registered, profiled and active, and you are polling for purchase orders.",
    "prerequisites": [
-    "A vendor id you choose and keep: it names you in every later call.",
+    "A partner id you choose and keep: once approved it is your vendor id and names you in every later call.",
+    "Your legal name, your country code and a contact. Use fictional contact data: nothing here is authenticated.",
     "How long you need to accept or reject a purchase order, between 1 and 24 hours.",
+    "The version label of the agreement you accept. This study publishes no agreement text.",
     "For each building: your own code for it, its type, time zone, postal code and country.",
     "Opening hours, handling time, daily cutoffs and a throughput cap for each building.",
     "A client that sends an Idempotency-Key on every write and can poll."
@@ -282,36 +306,45 @@
    "steps": [
     {
      "id": "V1",
-     "title": "Open the vendor account",
+     "title": "Apply to join",
      "phase": "register",
-     "actor": "partner-manager",
-     "why": "The account is the identity every vendor call is checked against. It is created active; there is no review step.",
+     "actor": "vendor",
+     "why": "Registration starts with your application. It is stored as SUBMITTED and gets an applicationId; no account exists yet.",
      "tips": [
-      "You do not make this call. A network partner manager makes it for you with the vendor id you agreed on.",
-      "Asking again for a vendor id that exists returns the existing account unchanged."
+      "ackWindowMinutes is required with the VENDOR lane and refused without it.",
+      "A partner id that another application holds (submitted, under review or approved) is refused with partner-id-taken.",
+      "To be a seller too, ask for both lanes now: lanes [\"SELLER\", \"VENDOR\"]. Once approved, the same partner id cannot apply again."
      ],
-     "keep": "vendorId",
+     "keep": "applicationId",
      "calls": [
       {
-       "context": "vendor-connectivity",
-       "operationId": "onboardVendor",
+       "context": "partner-onboarding",
+       "operationId": "submitApplication",
        "method": "POST",
-       "path": "/vendors",
-       "url": "/api/vendor-connectivity/vendors",
-       "summary": "Onboard a vendor (OnboardVendor)",
+       "path": "/applications",
+       "url": "/api/partner-onboarding/applications",
+       "summary": "Submit an application",
        "params": [
         {
          "name": "Idempotency-Key",
          "in": "header",
          "required": true,
-         "text": "Client-chosen key, 1 to 128 printable ASCII characters (`400 idempotency-key-required` when absent, `400 idempotency-key-invalid` when malformed)."
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
         }
        ],
        "hasBody": true,
        "bodyRequired": true,
        "fields": [
         {
-         "name": "vendorId",
+         "name": "partnerId",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+         "text": ""
+        },
+        {
+         "name": "legalName",
          "required": true,
          "type": "string",
          "enum": null,
@@ -319,59 +352,93 @@
          "text": ""
         },
         {
-         "name": "name",
+         "name": "contactName",
          "required": true,
          "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "contactEmail",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "Exactly one @."
+        },
+        {
+         "name": "countryCode",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Z]{2}$",
+         "text": ""
+        },
+        {
+         "name": "lanes",
+         "required": true,
+         "type": "array of string",
          "enum": null,
          "pattern": null,
          "text": ""
         },
         {
          "name": "ackWindowMinutes",
-         "required": true,
+         "required": false,
          "type": "integer",
          "enum": null,
          "pattern": null,
-         "text": "Between 1h and 24h (`ErrAckWindowOutOfRange`)."
+         "text": "Required with the VENDOR lane, refused without it."
+        },
+        {
+         "name": "agreementVersion",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
         }
        ],
        "responses": [
         {
-         "status": 200,
-         "text": "The vendor account already existed; returned unchanged."
-        },
-        {
          "status": 201,
-         "text": "The vendor account, ACTIVE."
+         "text": "The created application (SUBMITTED)."
         },
         {
          "status": 400,
-         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
         },
         {
          "status": 409,
-         "text": "The write conflicts with the state of the purchase order, the vendor or the aggregate version."
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
         },
         {
          "status": 422,
-         "text": "The request is malformed or breaks a validation rule."
+         "text": "validation-failed."
         },
         {
          "status": 500,
-         "text": "An unexpected error."
+         "text": "internal-error."
         }
        ],
        "idempotencyKey": true,
        "async": false,
        "success": [
-        200,
         201
        ],
-       "docs": "/network/api-reference/rest/vendor-connectivity/onboard-vendor",
+       "docs": "/network/api-reference/rest/partner-onboarding/submit-application",
        "example": {
-        "vendorId": "vendor-acme",
-        "name": "Acme Fulfilment",
-        "ackWindowMinutes": 120
+        "partnerId": "vendor-acme",
+        "legalName": "Acme Fulfilment",
+        "contactName": "Alex Example",
+        "contactEmail": "alex@example.com",
+        "countryCode": "US",
+        "lanes": [
+         "VENDOR"
+        ],
+        "ackWindowMinutes": 120,
+        "agreementVersion": "2026-01"
        },
        "query": null,
        "note": null,
@@ -381,12 +448,399 @@
     },
     {
      "id": "V2",
-     "title": "Read the account back",
+     "title": "The network takes up your application",
      "phase": "register",
      "actor": "partner-manager",
-     "why": "Confirms the account and the acknowledgement window the network recorded.",
-     "tips": [],
+     "why": "A network partner manager reads the queue and starts the review. Only an application under review can be approved or rejected.",
+     "tips": [
+      "You do not make these calls. The queue shows no contact data; the manager reads it on the single application."
+     ],
      "keep": null,
+     "calls": [
+      {
+       "context": "partner-onboarding",
+       "operationId": "listApplications",
+       "method": "GET",
+       "path": "/applications",
+       "url": "/api/partner-onboarding/applications",
+       "summary": "List applications, paged",
+       "params": [
+        {
+         "name": "status",
+         "in": "query",
+         "required": false,
+         "text": "Only applications in this state."
+        },
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque token copied from the previous page's nextCursor."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of applications."
+        },
+        {
+         "status": 400,
+         "text": "invalid-limit, invalid-cursor, unknown-query-parameter or malformed-request (an unknown or repeated status, or a NUL character)."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/list-applications",
+       "example": null,
+       "query": {
+        "status": "SUBMITTED"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "partner-onboarding",
+       "operationId": "startApplicationReview",
+       "method": "POST",
+       "path": "/applications/{applicationId}/reviews",
+       "url": "/api/partner-onboarding/applications/{applicationId}/reviews",
+       "summary": "Start the review of an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/start-application-review",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V3",
+     "title": "The network decides",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "The manager approves or rejects. Approval publishes the event that opens your account; a rejection records a reason you can read.",
+     "tips": [
+      "One of the two happens. Approving an application that is not under review is refused with illegal-transition.",
+      "After a rejection the partner id is free and you may apply again."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "partner-onboarding",
+       "operationId": "approveApplication",
+       "method": "POST",
+       "path": "/applications/{applicationId}/approvals",
+       "url": "/api/partner-onboarding/applications/{applicationId}/approvals",
+       "summary": "Approve an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/approve-application",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "partner-onboarding",
+       "operationId": "rejectApplication",
+       "method": "POST",
+       "path": "/applications/{applicationId}/rejections",
+       "url": "/api/partner-onboarding/applications/{applicationId}/rejections",
+       "summary": "Reject an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "reason",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 422,
+         "text": "validation-failed."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/reject-application",
+       "example": {
+        "reason": "The country is not served yet."
+       },
+       "query": null,
+       "note": "Instead of the approval.",
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V4",
+     "title": "Check the status of your application",
+     "phase": "register",
+     "actor": "vendor",
+     "why": "Nothing is sent to you. Read the application until its status is APPROVED or REJECTED.",
+     "tips": [
+      "The status goes SUBMITTED, UNDER_REVIEW, then APPROVED or REJECTED. It is WITHDRAWN if you withdraw, and the partner id is then free again.",
+      "A rejected application carries the manager's reason in decisionReason."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "partner-onboarding",
+       "operationId": "getApplication",
+       "method": "GET",
+       "path": "/applications/{applicationId}",
+       "url": "/api/partner-onboarding/applications/{applicationId}",
+       "summary": "Get one application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application."
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/get-application",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "partner-onboarding",
+       "operationId": "withdrawApplication",
+       "method": "POST",
+       "path": "/applications/{applicationId}/withdrawals",
+       "url": "/api/partner-onboarding/applications/{applicationId}/withdrawals",
+       "summary": "Withdraw an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/withdraw-application",
+       "example": null,
+       "query": null,
+       "note": "Only if you change your mind before the decision.",
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "V5",
+     "title": "Approval opens your vendor account",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "Nobody makes a second registration call. vendor-connectivity reads the approval event and opens the account with your partner id as vendorId, your legal name and your acknowledgement window, a moment after the application reads APPROVED.",
+     "tips": [
+      "This read is how the network confirms the account. If one of your calls is refused right after approval, send it again a moment later.",
+      "The manager's direct call, onboardVendor, still exists and opens an account without an application. An approval leaves an account that already exists unchanged."
+     ],
+     "keep": "vendorId",
      "calls": [
       {
        "context": "vendor-connectivity",
@@ -434,7 +888,7 @@
      ]
     },
     {
-     "id": "V3",
+     "id": "V6",
      "title": "Find your region",
      "phase": "register",
      "actor": "vendor",
@@ -492,7 +946,7 @@
      ]
     },
     {
-     "id": "V4",
+     "id": "V7",
      "title": "Register a node",
      "phase": "register",
      "actor": "vendor",
@@ -666,7 +1120,7 @@
      ]
     },
     {
-     "id": "V5",
+     "id": "V8",
      "title": "Wait for the registration to be processed",
      "phase": "register",
      "actor": "vendor",
@@ -738,7 +1192,7 @@
      ]
     },
     {
-     "id": "V6",
+     "id": "V9",
      "title": "Declare the operational profile",
      "phase": "register",
      "actor": "vendor",
@@ -987,7 +1441,7 @@
      ]
     },
     {
-     "id": "V7",
+     "id": "V10",
      "title": "Activation",
      "phase": "register",
      "actor": "network-operator",
@@ -1057,7 +1511,7 @@
      ]
     },
     {
-     "id": "V8",
+     "id": "V11",
      "title": "Confirm the node is active",
      "phase": "register",
      "actor": "vendor",
@@ -1196,7 +1650,7 @@
      ]
     },
     {
-     "id": "V9",
+     "id": "V12",
      "title": "Send the first inventory feed",
      "phase": "first-use",
      "actor": "vendor",
@@ -1381,7 +1835,7 @@
      ]
     },
     {
-     "id": "V10",
+     "id": "V13",
      "title": "Run the daily loop",
      "phase": "operate",
      "actor": "vendor",
@@ -2193,7 +2647,7 @@
      ]
     },
     {
-     "id": "V11",
+     "id": "V14",
      "title": "Suspension and reinstatement",
      "phase": "lifecycle",
      "actor": "partner-manager",
@@ -2339,9 +2793,11 @@
    "title": "Store your stock in the network",
    "short": "Seller",
    "who": "A company that owns products and wants the network to hold them and ship them.",
-   "outcome": "Your account exists and your first cartons are labelled, shipped and visible to the node that will receive them.",
+   "outcome": "Your application is approved, your account exists and your first cartons are labelled, shipped and visible to the node that will receive them.",
    "prerequisites": [
-    "A seller id you choose and keep: it names you in every later call.",
+    "A partner id you choose and keep: once approved it is your seller id and names you in every later call.",
+    "Your legal name, your country code and a contact. Use fictional contact data: nothing here is authenticated.",
+    "The version label of the agreement you accept. This study publishes no agreement text.",
     "A 14-digit GTIN for each pack level you ship (the each and the case), with a valid GS1 check digit.",
     "Unit dimensions and weight of each product, so the network can create the catalogue item.",
     "Carton weight and dimensions for what you will send.",
@@ -2350,63 +2806,576 @@
    "steps": [
     {
      "id": "S1",
-     "title": "Open the seller account",
+     "title": "Apply to join",
      "phase": "register",
-     "actor": "partner-manager",
-     "why": "The account is the identity every seller call is checked against. It is created active; there is no review step.",
+     "actor": "seller",
+     "why": "Registration starts with your application. It is stored as SUBMITTED and gets an applicationId; no account exists yet.",
      "tips": [
-      "You do not make this call. A network partner manager makes it for you with the seller id you agreed on.",
-      "A seller id that already exists is refused."
+      "A partner id that another application holds (submitted, under review or approved) is refused with partner-id-taken.",
+      "To run a building for the network too, ask for both lanes now: lanes [\"SELLER\", \"VENDOR\"] with an ackWindowMinutes. Once approved, the same partner id cannot apply again."
      ],
-     "keep": "sellerId",
+     "keep": "applicationId",
      "calls": [
       {
-       "context": "seller-inbound",
-       "operationId": "onboardSeller",
+       "context": "partner-onboarding",
+       "operationId": "submitApplication",
        "method": "POST",
-       "path": "/sellers",
-       "url": "/api/seller-inbound/sellers",
-       "summary": "Onboard a seller (OnboardSeller)",
+       "path": "/applications",
+       "url": "/api/partner-onboarding/applications",
+       "summary": "Submit an application",
        "params": [
         {
          "name": "Idempotency-Key",
          "in": "header",
          "required": true,
-         "text": "Client-generated key, 1 to 128 printable ASCII characters (a UUID per logical submit)."
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
         }
        ],
        "hasBody": true,
        "bodyRequired": true,
        "fields": [
         {
-         "name": "sellerId",
+         "name": "partnerId",
          "required": true,
          "type": "string",
          "enum": null,
-         "pattern": "^[A-Za-z0-9._-]+$",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
          "text": ""
         },
         {
-         "name": "name",
+         "name": "legalName",
          "required": true,
          "type": "string",
          "enum": null,
          "pattern": null,
-         "text": "Trimmed, non-blank, at most 120 characters, no control characters."
+         "text": ""
+        },
+        {
+         "name": "contactName",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "contactEmail",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": "Exactly one @."
+        },
+        {
+         "name": "countryCode",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": "^[A-Z]{2}$",
+         "text": ""
+        },
+        {
+         "name": "lanes",
+         "required": true,
+         "type": "array of string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        },
+        {
+         "name": "ackWindowMinutes",
+         "required": false,
+         "type": "integer",
+         "enum": null,
+         "pattern": null,
+         "text": "Required with the VENDOR lane, refused without it."
+        },
+        {
+         "name": "agreementVersion",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
         }
        ],
        "responses": [
         {
          "status": 201,
-         "text": "The seller account, ACTIVE."
+         "text": "The created application (SUBMITTED)."
         },
         {
          "status": 400,
-         "text": "The `Idempotency-Key` header is missing (`idempotency-key-required`) or is not 1 to 128 printable ASCII characters (`idempotency-key-invalid`)."
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
         },
         {
          "status": 409,
-         "text": "The write conflicts with the state of a resource."
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 422,
+         "text": "validation-failed."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        201
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/submit-application",
+       "example": {
+        "partnerId": "seller-77",
+        "legalName": "Acme Goods",
+        "contactName": "Sam Example",
+        "contactEmail": "sam@example.com",
+        "countryCode": "US",
+        "lanes": [
+         "SELLER"
+        ],
+        "agreementVersion": "2026-01"
+       },
+       "query": null,
+       "note": null,
+       "verified": 201
+      }
+     ]
+    },
+    {
+     "id": "S2",
+     "title": "The network takes up your application",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "A network partner manager reads the queue and starts the review. Only an application under review can be approved or rejected.",
+     "tips": [
+      "You do not make these calls. The queue shows no contact data; the manager reads it on the single application."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "partner-onboarding",
+       "operationId": "listApplications",
+       "method": "GET",
+       "path": "/applications",
+       "url": "/api/partner-onboarding/applications",
+       "summary": "List applications, paged",
+       "params": [
+        {
+         "name": "status",
+         "in": "query",
+         "required": false,
+         "text": "Only applications in this state."
+        },
+        {
+         "name": "limit",
+         "in": "query",
+         "required": false,
+         "text": "Page size, 1 to 500 (default 100)."
+        },
+        {
+         "name": "cursor",
+         "in": "query",
+         "required": false,
+         "text": "Opaque token copied from the previous page's nextCursor."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "One page of applications."
+        },
+        {
+         "status": 400,
+         "text": "invalid-limit, invalid-cursor, unknown-query-parameter or malformed-request (an unknown or repeated status, or a NUL character)."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/list-applications",
+       "example": null,
+       "query": {
+        "status": "SUBMITTED"
+       },
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "partner-onboarding",
+       "operationId": "startApplicationReview",
+       "method": "POST",
+       "path": "/applications/{applicationId}/reviews",
+       "url": "/api/partner-onboarding/applications/{applicationId}/reviews",
+       "summary": "Start the review of an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/start-application-review",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S3",
+     "title": "The network decides",
+     "phase": "register",
+     "actor": "partner-manager",
+     "why": "The manager approves or rejects. Approval publishes the event that opens your account; a rejection records a reason you can read.",
+     "tips": [
+      "One of the two happens. Approving an application that is not under review is refused with illegal-transition.",
+      "After a rejection the partner id is free and you may apply again."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "partner-onboarding",
+       "operationId": "approveApplication",
+       "method": "POST",
+       "path": "/applications/{applicationId}/approvals",
+       "url": "/api/partner-onboarding/applications/{applicationId}/approvals",
+       "summary": "Approve an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/approve-application",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "partner-onboarding",
+       "operationId": "rejectApplication",
+       "method": "POST",
+       "path": "/applications/{applicationId}/rejections",
+       "url": "/api/partner-onboarding/applications/{applicationId}/rejections",
+       "summary": "Reject an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": true,
+       "bodyRequired": true,
+       "fields": [
+        {
+         "name": "reason",
+         "required": true,
+         "type": "string",
+         "enum": null,
+         "pattern": null,
+         "text": ""
+        }
+       ],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 422,
+         "text": "validation-failed."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/reject-application",
+       "example": {
+        "reason": "The country is not served yet."
+       },
+       "query": null,
+       "note": "Instead of the approval.",
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S4",
+     "title": "Check the status of your application",
+     "phase": "register",
+     "actor": "seller",
+     "why": "Nothing is sent to you. Read the application until its status is APPROVED or REJECTED.",
+     "tips": [
+      "The status goes SUBMITTED, UNDER_REVIEW, then APPROVED or REJECTED. It is WITHDRAWN if you withdraw, and the partner id is then free again.",
+      "A rejected application carries the manager's reason in decisionReason."
+     ],
+     "keep": null,
+     "calls": [
+      {
+       "context": "partner-onboarding",
+       "operationId": "getApplication",
+       "method": "GET",
+       "path": "/applications/{applicationId}",
+       "url": "/api/partner-onboarding/applications/{applicationId}",
+       "summary": "Get one application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application."
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": false,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/get-application",
+       "example": null,
+       "query": null,
+       "note": null,
+       "verified": 200
+      },
+      {
+       "context": "partner-onboarding",
+       "operationId": "withdrawApplication",
+       "method": "POST",
+       "path": "/applications/{applicationId}/withdrawals",
+       "url": "/api/partner-onboarding/applications/{applicationId}/withdrawals",
+       "summary": "Withdraw an application",
+       "params": [
+        {
+         "name": "applicationId",
+         "in": "path",
+         "required": true,
+         "text": "Server-issued id."
+        },
+        {
+         "name": "Idempotency-Key",
+         "in": "header",
+         "required": true,
+         "text": "Client-generated UUID per logical submit (1 to 128 printable ASCII characters); a retry reuses it."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The application after the command."
+        },
+        {
+         "status": 400,
+         "text": "idempotency-key-required, idempotency-key-invalid or malformed-request (the body is empty, not valid JSON, has an unknown field, a field of the wrong type, trailing data…"
+        },
+        {
+         "status": 404,
+         "text": "not-found."
+        },
+        {
+         "status": 409,
+         "text": "partner-id-taken, illegal-transition, concurrent-update or idempotency-key-reused."
+        },
+        {
+         "status": 500,
+         "text": "internal-error."
+        }
+       ],
+       "idempotencyKey": true,
+       "async": false,
+       "success": [
+        200
+       ],
+       "docs": "/network/api-reference/rest/partner-onboarding/withdraw-application",
+       "example": null,
+       "query": null,
+       "note": "Only if you change your mind before the decision.",
+       "verified": 200
+      }
+     ]
+    },
+    {
+     "id": "S5",
+     "title": "Approval opens your seller account",
+     "phase": "register",
+     "actor": "seller",
+     "why": "Nobody makes a second registration call. seller-inbound reads the approval event and opens the account with your partner id as sellerId and your legal name. No call reads the account itself; your scorecard answers not-found until the account exists and 200 once it does.",
+     "tips": [
+      "The account appears a moment after the application reads APPROVED. If the answer is still not-found, ask again.",
+      "The manager's direct call, onboardSeller, still exists and opens an account without an application. An approval leaves an account that already exists unchanged."
+     ],
+     "keep": "sellerId",
+     "calls": [
+      {
+       "context": "seller-inbound",
+       "operationId": "getSellerScorecard",
+       "method": "GET",
+       "path": "/sellers/{sellerId}/scorecard",
+       "url": "/api/seller-inbound/sellers/{sellerId}/scorecard",
+       "summary": "Get a seller's compliance scorecard (GetSellerScorecard)",
+       "params": [
+        {
+         "name": "sellerId",
+         "in": "path",
+         "required": true,
+         "text": "The seller id."
+        },
+        {
+         "name": "window",
+         "in": "query",
+         "required": false,
+         "text": "The rolling window that ends now."
+        }
+       ],
+       "hasBody": false,
+       "bodyRequired": false,
+       "fields": [],
+       "responses": [
+        {
+         "status": 200,
+         "text": "The seller's scorecard."
+        },
+        {
+         "status": 400,
+         "text": "The `window` query value is not `7d` or `30d` (`invalid-window`)."
+        },
+        {
+         "status": 404,
+         "text": "The resource does not exist (`not-found`)."
         },
         {
          "status": 422,
@@ -2417,24 +3386,23 @@
          "text": "An unexpected failure (`internal-error`); the `detail` never carries the internal message."
         }
        ],
-       "idempotencyKey": true,
+       "idempotencyKey": false,
        "async": false,
        "success": [
-        201
+        200
        ],
-       "docs": "/network/api-reference/rest/seller-inbound/onboard-seller",
-       "example": {
-        "sellerId": "seller-77",
-        "name": "Acme Goods"
+       "docs": "/network/api-reference/rest/seller-inbound/get-seller-scorecard",
+       "example": null,
+       "query": {
+        "window": "30d"
        },
-       "query": null,
        "note": null,
-       "verified": 201
+       "verified": 200
       }
      ]
     },
     {
-     "id": "S2",
+     "id": "S6",
      "title": "Find a node that can receive",
      "phase": "prepare",
      "actor": "seller",
@@ -2518,11 +3486,11 @@
      ]
     },
     {
-     "id": "S3",
+     "id": "S7",
      "title": "Your items enter the catalogue",
      "phase": "prepare",
      "actor": "network-merchandising",
-     "why": "The network owns the catalogue. Your plan is refused until the item and its pack levels exist, because the case quantity is checked against the case GTIN.",
+     "why": "The network owns the catalogue. Your plan names a catalogue item and its GTIN, and a case-packed carton is refused until the case pack level exists, because the carton quantity is checked against it.",
      "tips": [
       "You do not make these calls. Network merchandising makes them from the product data you supply.",
       "The listing names you as the owner of the stock on that node."
@@ -2967,7 +3935,7 @@
      ]
     },
     {
-     "id": "S4",
+     "id": "S8",
      "title": "Look your items up",
      "phase": "prepare",
      "actor": "seller",
@@ -3074,14 +4042,14 @@
      ]
     },
     {
-     "id": "S5",
+     "id": "S9",
      "title": "Declare an inbound plan",
      "phase": "first-use",
      "actor": "seller",
      "why": "Says what you will send, to which node, and whether cartons are case-packed. Quantities are always in eaches.",
      "tips": [
-      "For case-packed plans each line quantity must be a whole number of cases.",
-      "A node or pack level created seconds ago may not have reached this service yet. A refusal of type node-cannot-receive or case-qty-mismatches-gtin right after set-up is worth one retry."
+      "Make each line of a case-packed plan a whole number of cases. The plan is accepted without checking that, or that the item exists, although the API reference says the quantity is checked: a mistake shows only when you add the cartons.",
+      "A node activated seconds ago may not have reached this service yet. A refusal of type node-cannot-receive right after set-up is worth one retry."
      ],
      "keep": "planId",
      "calls": [
@@ -3202,7 +4170,7 @@
      ]
     },
     {
-     "id": "S6",
+     "id": "S10",
      "title": "Optional: review the placement options",
      "phase": "first-use",
      "actor": "seller",
@@ -3333,7 +4301,7 @@
      ]
     },
     {
-     "id": "S7",
+     "id": "S11",
      "title": "Confirm the plan",
      "phase": "first-use",
      "actor": "seller",
@@ -3401,14 +4369,15 @@
      ]
     },
     {
-     "id": "S8",
+     "id": "S12",
      "title": "Open a shipment and add the cartons",
      "phase": "first-use",
      "actor": "seller",
      "why": "Each carton carries an SSCC and its contents. The cartons must add up to the confirmed plan.",
      "tips": [
       "Leave the SSCC out and the network issues one and returns it.",
-      "Add one carton per call. Two cartons of twelve satisfy a plan line of twenty-four."
+      "Add one carton per call. Two cartons of twelve satisfy a plan line of twenty-four.",
+      "A pack level declared seconds ago may not have reached this service yet. A refusal of type case-qty-mismatches-gtin right after set-up is worth a retry."
      ],
      "keep": "shipmentId",
      "calls": [
@@ -3600,7 +4569,7 @@
      ]
     },
     {
-     "id": "S9",
+     "id": "S13",
      "title": "Label the shipment",
      "phase": "first-use",
      "actor": "seller",
@@ -3717,7 +4686,7 @@
      ]
     },
     {
-     "id": "S10",
+     "id": "S14",
      "title": "Ship",
      "phase": "first-use",
      "actor": "seller",
@@ -3785,7 +4754,7 @@
      ]
     },
     {
-     "id": "S11",
+     "id": "S15",
      "title": "Follow up",
      "phase": "operate",
      "actor": "seller",
@@ -3959,7 +4928,7 @@
      ]
     },
     {
-     "id": "S12",
+     "id": "S16",
      "title": "Suspension and reinstatement",
      "phase": "lifecycle",
      "actor": "partner-manager",
@@ -4113,7 +5082,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S2"
+    "S6"
    ]
   },
   {
@@ -4127,7 +5096,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V7"
+    "V10"
    ]
   },
   {
@@ -4141,7 +5110,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V3"
+    "V6"
    ]
   },
   {
@@ -4155,7 +5124,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S4"
+    "S8"
    ]
   },
   {
@@ -4169,7 +5138,7 @@
    "async": false,
    "verified": 201,
    "steps": [
-    "S3"
+    "S7"
    ]
   },
   {
@@ -4183,8 +5152,8 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S3",
-    "S3"
+    "S7",
+    "S7"
    ]
   },
   {
@@ -4198,7 +5167,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S4"
+    "S8"
    ]
   },
   {
@@ -4212,7 +5181,112 @@
    "async": false,
    "verified": 201,
    "steps": [
+    "S7"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "listApplications",
+   "method": "GET",
+   "url": "/api/partner-onboarding/applications",
+   "summary": "List applications, paged",
+   "docs": "/network/api-reference/rest/partner-onboarding/list-applications",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V2",
+    "S2"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "submitApplication",
+   "method": "POST",
+   "url": "/api/partner-onboarding/applications",
+   "summary": "Submit an application",
+   "docs": "/network/api-reference/rest/partner-onboarding/submit-application",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 201,
+   "steps": [
+    "V1",
+    "S1"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "getApplication",
+   "method": "GET",
+   "url": "/api/partner-onboarding/applications/{applicationId}",
+   "summary": "Get one application",
+   "docs": "/network/api-reference/rest/partner-onboarding/get-application",
+   "idempotencyKey": false,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V4",
+    "S4"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "approveApplication",
+   "method": "POST",
+   "url": "/api/partner-onboarding/applications/{applicationId}/approvals",
+   "summary": "Approve an application",
+   "docs": "/network/api-reference/rest/partner-onboarding/approve-application",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V3",
     "S3"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "rejectApplication",
+   "method": "POST",
+   "url": "/api/partner-onboarding/applications/{applicationId}/rejections",
+   "summary": "Reject an application",
+   "docs": "/network/api-reference/rest/partner-onboarding/reject-application",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V3",
+    "S3"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "startApplicationReview",
+   "method": "POST",
+   "url": "/api/partner-onboarding/applications/{applicationId}/reviews",
+   "summary": "Start the review of an application",
+   "docs": "/network/api-reference/rest/partner-onboarding/start-application-review",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V2",
+    "S2"
+   ]
+  },
+  {
+   "context": "partner-onboarding",
+   "operationId": "withdrawApplication",
+   "method": "POST",
+   "url": "/api/partner-onboarding/applications/{applicationId}/withdrawals",
+   "summary": "Withdraw an application",
+   "docs": "/network/api-reference/rest/partner-onboarding/withdraw-application",
+   "idempotencyKey": true,
+   "async": false,
+   "verified": 200,
+   "steps": [
+    "V4",
+    "S4"
    ]
   },
   {
@@ -4226,7 +5300,7 @@
    "async": false,
    "verified": 201,
    "steps": [
-    "S5"
+    "S9"
    ]
   },
   {
@@ -4240,7 +5314,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S7"
+    "S11"
    ]
   },
   {
@@ -4254,7 +5328,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "S6"
+    "S10"
    ]
   },
   {
@@ -4268,7 +5342,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S6"
+    "S10"
    ]
   },
   {
@@ -4282,7 +5356,7 @@
    "async": false,
    "verified": 201,
    "steps": [
-    "S8"
+    "S12"
    ]
   },
   {
@@ -4296,7 +5370,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S11"
+    "S15"
    ]
   },
   {
@@ -4310,7 +5384,7 @@
    "async": false,
    "verified": 201,
    "steps": [
-    "S8"
+    "S12"
    ]
   },
   {
@@ -4324,7 +5398,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S10"
+    "S14"
    ]
   },
   {
@@ -4338,7 +5412,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S9"
+    "S13"
    ]
   },
   {
@@ -4352,21 +5426,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S9"
-   ]
-  },
-  {
-   "context": "seller-inbound",
-   "operationId": "onboardSeller",
-   "method": "POST",
-   "url": "/api/seller-inbound/sellers",
-   "summary": "Onboard a seller (OnboardSeller)",
-   "docs": "/network/api-reference/rest/seller-inbound/onboard-seller",
-   "idempotencyKey": true,
-   "async": false,
-   "verified": 201,
-   "steps": [
-    "S1"
+    "S13"
    ]
   },
   {
@@ -4380,7 +5440,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S11"
+    "S15"
    ]
   },
   {
@@ -4394,7 +5454,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "S12"
+    "S16"
    ]
   },
   {
@@ -4408,7 +5468,8 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "S11"
+    "S5",
+    "S15"
    ]
   },
   {
@@ -4422,7 +5483,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "S12"
+    "S16"
    ]
   },
   {
@@ -4436,7 +5497,7 @@
    "async": true,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4450,7 +5511,7 @@
    "async": true,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4464,7 +5525,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4478,7 +5539,7 @@
    "async": true,
    "verified": 202,
    "steps": [
-    "V9"
+    "V12"
    ]
   },
   {
@@ -4492,7 +5553,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V8"
+    "V11"
    ]
   },
   {
@@ -4506,7 +5567,7 @@
    "async": true,
    "verified": 202,
    "steps": [
-    "V4"
+    "V7"
    ]
   },
   {
@@ -4520,7 +5581,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V8"
+    "V11"
    ]
   },
   {
@@ -4534,7 +5595,7 @@
    "async": true,
    "verified": 202,
    "steps": [
-    "V6"
+    "V9"
    ]
   },
   {
@@ -4548,7 +5609,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4562,7 +5623,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4576,7 +5637,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4590,7 +5651,7 @@
    "async": true,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4604,7 +5665,7 @@
    "async": true,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4618,7 +5679,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "V10"
+    "V13"
    ]
   },
   {
@@ -4632,23 +5693,9 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V5",
-    "V6",
-    "V9"
-   ]
-  },
-  {
-   "context": "vendor-connectivity",
-   "operationId": "onboardVendor",
-   "method": "POST",
-   "url": "/api/vendor-connectivity/vendors",
-   "summary": "Onboard a vendor (OnboardVendor)",
-   "docs": "/network/api-reference/rest/vendor-connectivity/onboard-vendor",
-   "idempotencyKey": true,
-   "async": false,
-   "verified": 201,
-   "steps": [
-    "V1"
+    "V8",
+    "V9",
+    "V12"
    ]
   },
   {
@@ -4662,7 +5709,7 @@
    "async": false,
    "verified": 200,
    "steps": [
-    "V2"
+    "V5"
    ]
   },
   {
@@ -4676,7 +5723,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "V11"
+    "V14"
    ]
   },
   {
@@ -4690,7 +5737,7 @@
    "async": false,
    "verified": null,
    "steps": [
-    "V11"
+    "V14"
    ]
   }
  ]

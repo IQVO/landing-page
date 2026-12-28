@@ -3,9 +3,11 @@
   "title": "Store your stock in the network",
   "short": "Seller",
   "who": "A company that owns products and wants the network to hold them and ship them.",
-  "outcome": "Your account exists and your first cartons are labelled, shipped and visible to the node that will receive them.",
+  "outcome": "Your application is approved, your account exists and your first cartons are labelled, shipped and visible to the node that will receive them.",
   "prerequisites": [
-    "A seller id you choose and keep: it names you in every later call.",
+    "A partner id you choose and keep: once approved it is your seller id and names you in every later call.",
+    "Your legal name, your country code and a contact. Use fictional contact data: nothing here is authenticated.",
+    "The version label of the agreement you accept. This study publishes no agreement text.",
     "A 14-digit GTIN for each pack level you ship (the each and the case), with a valid GS1 check digit.",
     "Unit dimensions and weight of each product, so the network can create the catalogue item.",
     "Carton weight and dimensions for what you will send.",
@@ -15,27 +17,125 @@
     {
       "id": "S1",
       "phase": "register",
-      "actor": "partner-manager",
-      "title": "Open the seller account",
-      "why": "The account is the identity every seller call is checked against. It is created active; there is no review step.",
+      "actor": "seller",
+      "title": "Apply to join",
+      "why": "Registration starts with your application. It is stored as SUBMITTED and gets an applicationId; no account exists yet.",
       "calls": [
         {
-          "context": "seller-inbound",
-          "operationId": "onboardSeller",
+          "context": "partner-onboarding",
+          "operationId": "submitApplication",
           "example": {
-            "sellerId": "seller-77",
-            "name": "Acme Goods"
+            "partnerId": "seller-77",
+            "legalName": "Acme Goods",
+            "contactName": "Sam Example",
+            "contactEmail": "sam@example.com",
+            "countryCode": "US",
+            "lanes": [
+              "SELLER"
+            ],
+            "agreementVersion": "2026-01"
           }
         }
       ],
       "tips": [
-        "You do not make this call. A network partner manager makes it for you with the seller id you agreed on.",
-        "A seller id that already exists is refused."
+        "A partner id that another application holds (submitted, under review or approved) is refused with partner-id-taken.",
+        "To run a building for the network too, ask for both lanes now: lanes [\"SELLER\", \"VENDOR\"] with an ackWindowMinutes. Once approved, the same partner id cannot apply again."
+      ],
+      "keep": "applicationId"
+    },
+    {
+      "id": "S2",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "The network takes up your application",
+      "why": "A network partner manager reads the queue and starts the review. Only an application under review can be approved or rejected.",
+      "calls": [
+        {
+          "context": "partner-onboarding",
+          "operationId": "listApplications",
+          "query": {
+            "status": "SUBMITTED"
+          }
+        },
+        {
+          "context": "partner-onboarding",
+          "operationId": "startApplicationReview"
+        }
+      ],
+      "tips": [
+        "You do not make these calls. The queue shows no contact data; the manager reads it on the single application."
+      ]
+    },
+    {
+      "id": "S3",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "The network decides",
+      "why": "The manager approves or rejects. Approval publishes the event that opens your account; a rejection records a reason you can read.",
+      "calls": [
+        {
+          "context": "partner-onboarding",
+          "operationId": "approveApplication"
+        },
+        {
+          "context": "partner-onboarding",
+          "operationId": "rejectApplication",
+          "note": "Instead of the approval.",
+          "example": {
+            "reason": "The country is not served yet."
+          }
+        }
+      ],
+      "tips": [
+        "One of the two happens. Approving an application that is not under review is refused with illegal-transition.",
+        "After a rejection the partner id is free and you may apply again."
+      ]
+    },
+    {
+      "id": "S4",
+      "phase": "register",
+      "actor": "seller",
+      "title": "Check the status of your application",
+      "why": "Nothing is sent to you. Read the application until its status is APPROVED or REJECTED.",
+      "calls": [
+        {
+          "context": "partner-onboarding",
+          "operationId": "getApplication"
+        },
+        {
+          "context": "partner-onboarding",
+          "operationId": "withdrawApplication",
+          "note": "Only if you change your mind before the decision."
+        }
+      ],
+      "tips": [
+        "The status goes SUBMITTED, UNDER_REVIEW, then APPROVED or REJECTED. It is WITHDRAWN if you withdraw, and the partner id is then free again.",
+        "A rejected application carries the manager's reason in decisionReason."
+      ]
+    },
+    {
+      "id": "S5",
+      "phase": "register",
+      "actor": "seller",
+      "title": "Approval opens your seller account",
+      "why": "Nobody makes a second registration call. seller-inbound reads the approval event and opens the account with your partner id as sellerId and your legal name. No call reads the account itself; your scorecard answers not-found until the account exists and 200 once it does.",
+      "calls": [
+        {
+          "context": "seller-inbound",
+          "operationId": "getSellerScorecard",
+          "query": {
+            "window": "30d"
+          }
+        }
+      ],
+      "tips": [
+        "The account appears a moment after the application reads APPROVED. If the answer is still not-found, ask again.",
+        "The manager's direct call, onboardSeller, still exists and opens an account without an application. An approval leaves an account that already exists unchanged."
       ],
       "keep": "sellerId"
     },
     {
-      "id": "S2",
+      "id": "S6",
       "phase": "prepare",
       "actor": "seller",
       "title": "Find a node that can receive",
@@ -57,11 +157,11 @@
       "keep": "nodeId"
     },
     {
-      "id": "S3",
+      "id": "S7",
       "phase": "prepare",
       "actor": "network-merchandising",
       "title": "Your items enter the catalogue",
-      "why": "The network owns the catalogue. Your plan is refused until the item and its pack levels exist, because the case quantity is checked against the case GTIN.",
+      "why": "The network owns the catalogue. Your plan names a catalogue item and its GTIN, and a case-packed carton is refused until the case pack level exists, because the carton quantity is checked against it.",
       "calls": [
         {
           "context": "offer-availability",
@@ -111,7 +211,7 @@
       ]
     },
     {
-      "id": "S4",
+      "id": "S8",
       "phase": "prepare",
       "actor": "seller",
       "title": "Look your items up",
@@ -135,7 +235,7 @@
       "keep": "catalogItemId"
     },
     {
-      "id": "S5",
+      "id": "S9",
       "phase": "first-use",
       "actor": "seller",
       "title": "Declare an inbound plan",
@@ -160,13 +260,13 @@
         }
       ],
       "tips": [
-        "For case-packed plans each line quantity must be a whole number of cases.",
-        "A node or pack level created seconds ago may not have reached this service yet. A refusal of type node-cannot-receive or case-qty-mismatches-gtin right after set-up is worth one retry."
+        "Make each line of a case-packed plan a whole number of cases. The plan is accepted without checking that, or that the item exists, although the API reference says the quantity is checked: a mistake shows only when you add the cartons.",
+        "A node activated seconds ago may not have reached this service yet. A refusal of type node-cannot-receive right after set-up is worth one retry."
       ],
       "keep": "planId"
     },
     {
-      "id": "S6",
+      "id": "S10",
       "phase": "first-use",
       "actor": "seller",
       "title": "Optional: review the placement options",
@@ -187,7 +287,7 @@
       ]
     },
     {
-      "id": "S7",
+      "id": "S11",
       "phase": "first-use",
       "actor": "seller",
       "title": "Confirm the plan",
@@ -201,7 +301,7 @@
       "tips": []
     },
     {
-      "id": "S8",
+      "id": "S12",
       "phase": "first-use",
       "actor": "seller",
       "title": "Open a shipment and add the cartons",
@@ -234,12 +334,13 @@
       ],
       "tips": [
         "Leave the SSCC out and the network issues one and returns it.",
-        "Add one carton per call. Two cartons of twelve satisfy a plan line of twenty-four."
+        "Add one carton per call. Two cartons of twelve satisfy a plan line of twenty-four.",
+        "A pack level declared seconds ago may not have reached this service yet. A refusal of type case-qty-mismatches-gtin right after set-up is worth a retry."
       ],
       "keep": "shipmentId"
     },
     {
-      "id": "S9",
+      "id": "S13",
       "phase": "first-use",
       "actor": "seller",
       "title": "Label the shipment",
@@ -259,7 +360,7 @@
       ]
     },
     {
-      "id": "S10",
+      "id": "S14",
       "phase": "first-use",
       "actor": "seller",
       "title": "Ship",
@@ -273,7 +374,7 @@
       "tips": []
     },
     {
-      "id": "S11",
+      "id": "S15",
       "phase": "operate",
       "actor": "seller",
       "title": "Follow up",
@@ -300,7 +401,7 @@
       ]
     },
     {
-      "id": "S12",
+      "id": "S16",
       "phase": "lifecycle",
       "actor": "partner-manager",
       "title": "Suspension and reinstatement",

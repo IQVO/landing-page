@@ -427,6 +427,11 @@ for (const page of ['index.html', '404.html', ...engPages, ...archPages, ...ccPa
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     if (!text.includes('There is no authentication')) fail(`${f}: does not say there is no authentication`);
     if (!text.includes(onb.gateway)) fail(`${f}: does not name the local gateway`);
+    if (!html.includes(escH(onb.availability))) fail(`${f}: does not say what is released and not deployed`);
+    // registration starts with the partner's own application, and only the partner manager approves it
+    const first = L.steps[0];
+    if (first.actor !== l || first.calls[0].operationId !== 'submitApplication') fail(`onboarding: the ${l} lane does not start with the partner's application`);
+    for (const st of L.steps) if (st.calls.some((c) => c.operationId === 'approveApplication') && st.actor !== 'partner-manager') fail(`onboarding: ${st.id} shows the approval as someone else's call`);
     if (count(html, /<ol class="track"/g) !== 1) fail(`${f}: the step tracker is missing`);
   }
 
@@ -440,7 +445,8 @@ for (const page of ['index.html', '404.html', ...engPages, ...archPages, ...ccPa
     if (count(hub, /<tr id="gap-/g) !== onb.gaps.length) fail(`onboarding: ${count(hub, /<tr id="gap-/g)} gaps shown, data has ${onb.gaps.length}`);
     for (const id of ['lanes', 'not-here', 'verified', 'glossary']) if (!hub.includes(`id="${id}"`)) fail(`onboarding: the overview lacks #${id}`);
     for (const l of lanes) if (!hub.includes(`href="/onboarding/${l}/"`)) fail(`onboarding: the overview does not link the ${l} lane`);
-    if (!text.includes('There is no commercial service, no sign-up and no public API address.')) fail('onboarding: the overview no longer says what does not exist');
+    if (!text.includes('There is no commercial service and no public API address.')) fail('onboarding: the overview no longer says what does not exist');
+    if (!hub.includes(escH(onb.availability))) fail('onboarding: the overview does not say what is released and not deployed');
     if (count(hub, /<dl class="gloss">[\s\S]*?<\/dl>/g) !== 1 || count(hub.match(/<dl class="gloss">[\s\S]*?<\/dl>/)[0], /<dt>/g) !== onb.glossary.length) fail('onboarding: the glossary differs from the data');
   }
 

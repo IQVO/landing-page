@@ -1,9 +1,10 @@
 {
-  "at": "2026-12-27T18:56:07Z",
-  "scope": "Builds of origin/develop of the four services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway.",
+  "at": "2026-12-28T01:25:09Z",
+  "scope": "Builds of origin/develop of the 5 services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway. Both accounts were opened by the approval event, not by the manager’s direct calls.",
   "revisions": {
-    "seller-inbound": "5493499",
-    "vendor-connectivity": "3cf7782",
+    "partner-onboarding": "962267e",
+    "seller-inbound": "07a2580",
+    "vendor-connectivity": "e400ee1",
     "node-topology": "560dea7",
     "offer-availability": "ab828b2"
   },
@@ -51,6 +52,41 @@
     {
       "context": "offer-availability",
       "operationId": "getCatalogItem",
+      "status": 200
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "approveApplication",
+      "status": 200
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "getApplication",
+      "status": 200
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "listApplications",
+      "status": 200
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "rejectApplication",
+      "status": 200
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "startApplicationReview",
+      "status": 200
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "submitApplication",
+      "status": 201
+    },
+    {
+      "context": "partner-onboarding",
+      "operationId": "withdrawApplication",
       "status": 200
     },
     {
@@ -105,11 +141,6 @@
     },
     {
       "context": "seller-inbound",
-      "operationId": "onboardSeller",
-      "status": 201
-    },
-    {
-      "context": "seller-inbound",
       "operationId": "shipInboundShipment",
       "status": 200
     },
@@ -141,7 +172,7 @@
     {
       "context": "vendor-connectivity",
       "operationId": "onboardVendor",
-      "status": 201
+      "status": 200
     },
     {
       "context": "vendor-connectivity",

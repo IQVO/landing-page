@@ -19,7 +19,7 @@ export function onboardingView(data) {
   return { operations: c.operations, verified: c.verified, contexts: c.contexts, vendorSteps: c.steps.vendor, sellerSteps: c.steps.seller, gaps: c.gaps };
 }
 
-export function renderOnboarding({ data, cfg, updatedLabel }) {
+export function renderOnboarding({ data, cfg, updatedLabel, boards }) {
   const D = data;
   const pages = [];
   const docs = (p) => `${cfg.docsUrl}${p}`;
@@ -82,7 +82,7 @@ ${body}
     </div>
     <div class="foot__made">
       <h2 class="mono foot__h">How these pages were made</h2>
-      <p>The journeys were written by AI agents and directed by a human. Every method, path, field and response was read from the services&rsquo; own OpenAPI documents on <code>origin/develop</code> by <code>scripts/collect-onboarding.mjs</code> on ${esc(updatedLabel)}. There is no service to sign up for.</p>
+      <p>The journeys were written by AI agents and directed by a human. Every method, path, field and response was read from the services&rsquo; own OpenAPI documents on <code>origin/develop</code> by <code>scripts/collect-onboarding.mjs</code> on ${esc(updatedLabel)}. There is no commercial service to sign up for.</p>
     </div>
   </div>
   <div class="wrap foot__base mono">
@@ -175,13 +175,13 @@ ${body}
   };
   page({
     path: '/onboarding/', current: 'hub', title: 'Partner onboarding',
-    description: `How another company would register with the IQVO study network and start using it: ${C.steps.vendor} vendor steps and ${C.steps.seller} seller steps, with every API call named.`,
+    description: `How another company would apply to the IQVO study network and start using it: ${C.steps.vendor} vendor steps and ${C.steps.seller} seller steps, with every API call named.`,
     body: `
 <section class="ehero"><div class="wrap">
   <p class="kicker">Partner onboarding</p>
   <h1>Join the network, <em>call by call.</em></h1>
-  <p class="lede">How another company would register with this network and start using its warehousing: who makes each call, what to send, what comes back and what to do next.</p>
-  <p class="callout"><strong>Read this first.</strong> This is the onboarding documentation of a study network. There is no commercial service, no sign-up and no public API address. The pages describe the APIs as they are built, including what is missing: <a href="#not-here">${plural(C.gaps, 'gap')}, listed below</a>.</p>
+  <p class="lede">How another company would apply to this network, be approved and start using its warehousing: who makes each call, what to send, what comes back and what to do next.</p>
+  <p class="callout"><strong>Read this first.</strong> This is the onboarding documentation of a study network. There is no commercial service and no public API address. ${esc(D.availability)} The pages describe the APIs as they are built, including what is missing: <a href="#not-here">${plural(C.gaps, 'gap')}, listed below</a>.</p>
   <dl class="engband engband--light" aria-label="These pages in numbers">
     <div><dt>vendor steps</dt><dd>${C.steps.vendor}</dd></div>
     <div><dt>seller steps</dt><dd>${C.steps.seller}</dd></div>
@@ -193,7 +193,7 @@ ${body}
 
 <section class="esec esec--white" id="lanes"><div class="wrap">
   <h2>Pick your lane</h2>
-  <p class="sec-lede">A partner is a vendor, a seller or both. Each lane is a numbered path with one action per step.</p>
+  <p class="sec-lede">A partner is a vendor, a seller or both. Each lane is a numbered path with one action per step, and both start the same way: you apply, and a network partner manager reviews and decides.</p>
   <div class="lanes">${LANES.map(laneCard).join('')}
   </div>
   <p class="callout callout--plain"><strong>In a new network the vendor lane comes first.</strong> A seller can only send stock to an active node, and a node exists only after a vendor has registered it and the network has activated it. Nothing seeds receiving nodes.</p>
@@ -212,7 +212,7 @@ ${body}
 
 <section class="esec esec--white" id="not-here"><div class="wrap">
   <h2>What is not here</h2>
-  <p class="sec-lede">Partner programmes of large marketplaces share a familiar shape: sign-up, review, credentials, a sandbox. This network has a different shape, and it is better to know before you start.</p>
+  <p class="sec-lede">Partner programmes of large marketplaces share a familiar shape: sign-up, review, credentials, a sandbox. This network has an application and a review, both as API calls, and not the rest. It is better to know before you start.</p>
   <div class="tw" tabindex="0" role="region" aria-label="What is not here"><table class="t t--onb">
     <thead><tr><th scope="col">A partner programme usually has</th><th scope="col">This network has</th><th scope="col">What it means for you</th></tr></thead>
     <tbody>${D.gaps.map((g) => `
@@ -225,9 +225,9 @@ ${body}
   <div class="tw" tabindex="0" role="region" aria-label="The services"><table class="t t--onb">
     <thead><tr><th scope="col">Service</th><th scope="col">What it is</th><th scope="col">Gateway path</th><th scope="col">Operations used here</th></tr></thead>
     <tbody>${Object.entries(D.contexts).map(([id, c]) => `
-      <tr><th scope="row"><a href="/eventstorming/contexts/${id}/">${esc(id)}</a></th><td>${esc(c.purpose)}</td><td><code>${esc(c.prefix)}</code></td><td>${c.used} of ${c.operations}</td></tr>`).join('')}
+      <tr><th scope="row"><a href="${boards.has(id) ? `/eventstorming/contexts/${id}/` : `${cfg.githubUrl}/${id}`}">${esc(id)}</a></th><td>${esc(c.purpose)}</td><td><code>${esc(c.prefix)}</code></td><td>${c.used} of ${c.operations}</td></tr>`).join('')}
     </tbody></table></div>
-  <p class="muted">The conventions all four share are on <a href="/onboarding/calling/">Calling the API</a>. Every operation named in the steps is listed on the <a href="/onboarding/reference/">reference page</a>.</p>
+  <p class="muted">The conventions they share are on <a href="/onboarding/calling/">Calling the API</a>. Every operation named in the steps is listed on the <a href="/onboarding/reference/">reference page</a>.</p>
 </div></section>
 
 <section class="esec esec--white" id="verified"><div class="wrap">
@@ -279,7 +279,7 @@ ${body}
   <p class="kicker">${esc(L.short)} lane · ${plural(L.steps.length, 'step')}</p>
   <h1>${esc(L.title)}</h1>
   <p class="lede">${esc(L.who)}</p>
-  <p class="callout"><strong>${C.registrationByPartner[lane] === 0 ? 'You cannot register yourself.' : 'Registration starts with the network.'}</strong> Of the ${plural(C.registrationSteps[lane], 'registration step')}, ${C.registrationByPartner[lane] === 0 ? 'none is' : `${C.registrationByPartner[lane]} are`} yours to call. The label on each step says who calls. There is no authentication and no public API address: the examples use the study&rsquo;s local gateway, <code>${esc(D.gateway)}</code>.</p>
+  <p class="callout"><strong>You apply; the network decides.</strong> Of the ${plural(C.registrationSteps[lane], 'registration step')}, ${C.registrationByPartner[lane]} are yours to call. The label on each step says who calls. There is no authentication and no public API address: the examples use the study&rsquo;s local gateway, <code>${esc(D.gateway)}</code>. ${esc(D.availability)}</p>
 </div></section>
 
 <section class="esec esec--white" id="before"><div class="wrap">
@@ -317,12 +317,12 @@ ${phases.map((ph) => `
   ${crumbs('Calling the API')}
   <p class="kicker">Calling the API</p>
   <h1>The rules every call follows</h1>
-  <p class="lede">Four services, one set of conventions. Read this once and the steps become short.</p>
+  <p class="lede">${C.contexts} services, one set of conventions. Read this once and the steps become short.</p>
 </div></section>
 
 <section class="esec esec--white" id="where"><div class="wrap">
   <h2>Where the API is</h2>
-  <p class="sec-lede">There is no public address. The gateway runs on the study&rsquo;s local cluster and the examples on these pages call it at <code>${esc(D.gateway)}</code>. To try a call you run the fleet yourself; the <a href="${cfg.githubUrl}/warehouse-infra" rel="noopener">warehouse-infra repository ↗</a> holds the deployment.</p>
+  <p class="sec-lede">There is no public address. The gateway runs on the study&rsquo;s local cluster and the examples on these pages call it at <code>${esc(D.gateway)}</code>. ${esc(D.availability)} To try a call you run the fleet yourself; the <a href="${cfg.githubUrl}/warehouse-infra" rel="noopener">warehouse-infra repository ↗</a> holds the deployment.</p>
   <div class="tw" tabindex="0" role="region" aria-label="The services and their conventions"><table class="t t--onb">
     <thead><tr><th scope="col">Service</th><th scope="col">Gateway path</th><th scope="col">Writes that take a key</th><th scope="col">Asynchronous writes</th><th scope="col">Operations with a rate limit</th><th scope="col">Authentication</th></tr></thead>
     <tbody>${Object.entries(D.contexts).map(([id, c]) => `

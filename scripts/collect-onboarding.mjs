@@ -198,7 +198,7 @@ function record(file, portal) {
   if (unmatched) { console.error(`${unmatched} call(s) match no operation; verified.json not written`); process.exit(1); }
   const out = {
     at: t.at,
-    scope: 'Builds of origin/develop of the four services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway.',
+    scope: `Builds of origin/develop of the ${Object.keys(portal.contexts).length} services, run on one machine with their own Postgres and Kafka; called directly, not through the gateway. Both accounts were opened by the approval event, not by the manager’s direct calls.`,
     revisions: Object.fromEntries(Object.keys(portal.contexts).map((c) => [c, source(c).sha])),
     operations: [...best.values()].sort((a, b) => (a.context + a.operationId).localeCompare(b.context + b.operationId)),
   };
@@ -231,6 +231,7 @@ try {
     if (lane.lane !== id) all.push(`${id}.json: "lane" must be "${id}"`);
     lanes[id] = lane;
   }
+  if (!portal.availability) all.push('portal.json: "availability" is missing');
   for (const g of portal.gaps) for (const k of ['id', 'usual', 'here', 'means']) if (!g[k]) all.push(`portal.json: gap ${g.id || '?'} misses "${k}"`);
   if (all.length) { for (const e of all) console.error(`ERROR ${e}`); console.error(`${all.length} error(s); data/onboarding.json not written`); process.exit(1); }
 
@@ -258,6 +259,7 @@ try {
   const out = {
     generatedAt: new Date().toISOString(),
     gateway: GATEWAY,
+    availability: portal.availability,
     verified: { at: verified.at, scope: verified.scope, operations: verified.operations.length },
     counts: {
       operations: used.size,
