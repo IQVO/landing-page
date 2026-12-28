@@ -3,10 +3,12 @@
   "title": "Operate a node for the network",
   "short": "Vendor",
   "who": "A company that runs a building (a fulfilment centre, an inbound cross-dock or a returns centre) and wants the network to send it work.",
-  "outcome": "Your account exists, your node is registered, profiled and active, and you are polling for purchase orders.",
+  "outcome": "Your application is approved, your account exists, your node is registered, profiled and active, and you are polling for purchase orders.",
   "prerequisites": [
-    "A vendor id you choose and keep: it names you in every later call.",
+    "A partner id you choose and keep: once approved it is your vendor id and names you in every later call.",
+    "Your legal name, your country code and a contact. Use fictional contact data: nothing here is authenticated.",
     "How long you need to accept or reject a purchase order, between 1 and 24 hours.",
+    "The version label of the agreement you accept. This study publishes no agreement text.",
     "For each building: your own code for it, its type, time zone, postal code and country.",
     "Opening hours, handling time, daily cutoffs and a throughput cap for each building.",
     "A client that sends an Idempotency-Key on every write and can poll."
@@ -15,42 +17,124 @@
     {
       "id": "V1",
       "phase": "register",
-      "actor": "partner-manager",
-      "title": "Open the vendor account",
-      "why": "The account is the identity every vendor call is checked against. It is created active; there is no review step.",
+      "actor": "vendor",
+      "title": "Apply to join",
+      "why": "Registration starts with your application. It is stored as SUBMITTED and gets an applicationId; no account exists yet.",
       "calls": [
         {
-          "context": "vendor-connectivity",
-          "operationId": "onboardVendor",
+          "context": "partner-onboarding",
+          "operationId": "submitApplication",
           "example": {
-            "vendorId": "vendor-acme",
-            "name": "Acme Fulfilment",
-            "ackWindowMinutes": 120
+            "partnerId": "vendor-acme",
+            "legalName": "Acme Fulfilment",
+            "contactName": "Alex Example",
+            "contactEmail": "alex@example.com",
+            "countryCode": "US",
+            "lanes": [
+              "VENDOR"
+            ],
+            "ackWindowMinutes": 120,
+            "agreementVersion": "2026-01"
           }
         }
       ],
       "tips": [
-        "You do not make this call. A network partner manager makes it for you with the vendor id you agreed on.",
-        "Asking again for a vendor id that exists returns the existing account unchanged."
+        "ackWindowMinutes is required with the VENDOR lane and refused without it.",
+        "A partner id that another application holds (submitted, under review or approved) is refused with partner-id-taken.",
+        "To be a seller too, ask for both lanes now: lanes [\"SELLER\", \"VENDOR\"]. Once approved, the same partner id cannot apply again."
       ],
-      "keep": "vendorId"
+      "keep": "applicationId"
     },
     {
       "id": "V2",
       "phase": "register",
       "actor": "partner-manager",
-      "title": "Read the account back",
-      "why": "Confirms the account and the acknowledgement window the network recorded.",
+      "title": "The network takes up your application",
+      "why": "A network partner manager reads the queue and starts the review. Only an application under review can be approved or rejected.",
+      "calls": [
+        {
+          "context": "partner-onboarding",
+          "operationId": "listApplications",
+          "query": {
+            "status": "SUBMITTED"
+          }
+        },
+        {
+          "context": "partner-onboarding",
+          "operationId": "startApplicationReview"
+        }
+      ],
+      "tips": [
+        "You do not make these calls. The queue shows no contact data; the manager reads it on the single application."
+      ]
+    },
+    {
+      "id": "V3",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "The network decides",
+      "why": "The manager approves or rejects. Approval publishes the event that opens your account; a rejection records a reason you can read.",
+      "calls": [
+        {
+          "context": "partner-onboarding",
+          "operationId": "approveApplication"
+        },
+        {
+          "context": "partner-onboarding",
+          "operationId": "rejectApplication",
+          "note": "Instead of the approval.",
+          "example": {
+            "reason": "The country is not served yet."
+          }
+        }
+      ],
+      "tips": [
+        "One of the two happens. Approving an application that is not under review is refused with illegal-transition.",
+        "After a rejection the partner id is free and you may apply again."
+      ]
+    },
+    {
+      "id": "V4",
+      "phase": "register",
+      "actor": "vendor",
+      "title": "Check the status of your application",
+      "why": "Nothing is sent to you. Read the application until its status is APPROVED or REJECTED.",
+      "calls": [
+        {
+          "context": "partner-onboarding",
+          "operationId": "getApplication"
+        },
+        {
+          "context": "partner-onboarding",
+          "operationId": "withdrawApplication",
+          "note": "Only if you change your mind before the decision."
+        }
+      ],
+      "tips": [
+        "The status goes SUBMITTED, UNDER_REVIEW, then APPROVED or REJECTED. It is WITHDRAWN if you withdraw, and the partner id is then free again.",
+        "A rejected application carries the manager's reason in decisionReason."
+      ]
+    },
+    {
+      "id": "V5",
+      "phase": "register",
+      "actor": "partner-manager",
+      "title": "Approval opens your vendor account",
+      "why": "Nobody makes a second registration call. vendor-connectivity reads the approval event and opens the account with your partner id as vendorId, your legal name and your acknowledgement window, a moment after the application reads APPROVED.",
       "calls": [
         {
           "context": "vendor-connectivity",
           "operationId": "getVendor"
         }
       ],
-      "tips": []
+      "tips": [
+        "This read is how the network confirms the account. If one of your calls is refused right after approval, send it again a moment later.",
+        "The manager's direct call, onboardVendor, still exists and opens an account without an application. An approval leaves an account that already exists unchanged."
+      ],
+      "keep": "vendorId"
     },
     {
-      "id": "V3",
+      "id": "V6",
       "phase": "register",
       "actor": "vendor",
       "title": "Find your region",
@@ -67,7 +151,7 @@
       "keep": "regionId"
     },
     {
-      "id": "V4",
+      "id": "V7",
       "phase": "register",
       "actor": "vendor",
       "title": "Register a node",
@@ -94,7 +178,7 @@
       "keep": "transactionId"
     },
     {
-      "id": "V5",
+      "id": "V8",
       "phase": "register",
       "actor": "vendor",
       "title": "Wait for the registration to be processed",
@@ -114,7 +198,7 @@
       "keep": "nodeId"
     },
     {
-      "id": "V6",
+      "id": "V9",
       "phase": "register",
       "actor": "vendor",
       "title": "Declare the operational profile",
@@ -177,7 +261,7 @@
       ]
     },
     {
-      "id": "V7",
+      "id": "V10",
       "phase": "register",
       "actor": "network-operator",
       "title": "Activation",
@@ -193,7 +277,7 @@
       ]
     },
     {
-      "id": "V8",
+      "id": "V11",
       "phase": "register",
       "actor": "vendor",
       "title": "Confirm the node is active",
@@ -217,7 +301,7 @@
       "tips": []
     },
     {
-      "id": "V9",
+      "id": "V12",
       "phase": "first-use",
       "actor": "vendor",
       "title": "Send the first inventory feed",
@@ -254,7 +338,7 @@
       ]
     },
     {
-      "id": "V10",
+      "id": "V13",
       "phase": "operate",
       "actor": "vendor",
       "title": "Run the daily loop",
@@ -316,7 +400,7 @@
       ]
     },
     {
-      "id": "V11",
+      "id": "V14",
       "phase": "lifecycle",
       "actor": "partner-manager",
       "title": "Suspension and reinstatement",

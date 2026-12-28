@@ -1,10 +1,12 @@
 {
   "contexts": {
+    "partner-onboarding": "Where a company applies to join: applications, their review and the decision.",
     "seller-inbound": "The seller front door: accounts, inbound plans, shipments, cartons and labels.",
     "vendor-connectivity": "The vendor front door: accounts, nodes, purchase orders, inventory, receipts and returns.",
     "node-topology": "The map of the network: regions, nodes and their status.",
     "offer-availability": "The catalogue, the listings and what each node can offer."
   },
+  "availability": "The application service, partner-onboarding, is released and not yet deployed to the study's cluster, and neither are the releases of seller-inbound and vendor-connectivity that open accounts from an approval. To apply today you run the services yourself.",
   "actors": {
     "seller": [
       "You, the seller",
@@ -16,7 +18,7 @@
     ],
     "partner-manager": [
       "Network partner manager",
-      "The network makes this call for you."
+      "The network makes this call, not you."
     ],
     "network-operator": [
       "Network operator",
@@ -42,6 +44,14 @@
     [
       "Vendor",
       "A company that operates one or more nodes and does the physical work the network asks for."
+    ],
+    [
+      "Application",
+      "A company's request to join as a seller, a vendor or both. A network partner manager reviews it and approves or rejects it."
+    ],
+    [
+      "Partner id",
+      "The id you ask for in your application. Once approved it is your seller id, your vendor id or both."
     ],
     [
       "Node",
@@ -103,21 +113,21 @@
   "gaps": [
     {
       "id": "G1",
-      "usual": "A company registers itself through a sign-up flow.",
-      "here": "Both registration calls are made by a network partner manager.",
-      "means": "You cannot register yourself. Each step on these pages says who makes the call."
+      "usual": "A company registers itself on a sign-up page.",
+      "here": "You apply with a REST call. There is no web form, and the service that takes applications is released but not yet deployed.",
+      "means": "To apply today you call the API against services you run yourself."
     },
     {
       "id": "G2",
-      "usual": "An application is reviewed and then approved or rejected.",
-      "here": "Accounts are created active. There is no application and no review state.",
-      "means": "There is no request status to check."
+      "usual": "The applicant is verified and is told the decision.",
+      "here": "A partner manager reviews the application as you typed it: no identity or document check, and nothing is sent to you.",
+      "means": "Poll your application until it reads APPROVED or REJECTED. A rejection carries its reason."
     },
     {
       "id": "G3",
       "usual": "A developer account, an application, client credentials, tokens and roles.",
       "here": "No authentication on any endpoint, by decision of this study. The caller names itself in the request.",
-      "means": "There is no credentials step. The vendor and seller ids are consistency checks, not security."
+      "means": "There is no credentials step. Nothing stops a caller from making the manager's calls, the approval included, or from reading another applicant's application with its contact data: send fictional contact data. The vendor and seller ids are consistency checks, not security."
     },
     {
       "id": "G4",
@@ -134,7 +144,7 @@
     {
       "id": "G6",
       "usual": "Notifications pushed to the partner.",
-      "here": "The vendor polls. Events stay on the network's internal stream.",
+      "here": "Applicants and vendors poll. Events stay on the network's internal stream.",
       "means": "Build a poller, not a webhook receiver."
     },
     {
@@ -159,7 +169,7 @@
     {
       "id": "errors",
       "title": "Errors are problem documents",
-      "body": "A refusal comes back as application/problem+json with a type, a title, a status and a detail. The type is a short stable name, for example not-found, validation-failed, illegal-transition or concurrent-update. Branch on the type, not on the text."
+      "body": "A refusal comes back as application/problem+json with a type, a title, a status and a detail. The type is a short stable name, for example not-found, validation-failed, illegal-transition or concurrent-update; partner-onboarding writes it as a path, such as /problems/illegal-transition. Branch on the type, not on the text."
     },
     {
       "id": "async",
@@ -169,7 +179,7 @@
     {
       "id": "identity",
       "title": "You name yourself in every call",
-      "body": "There is no authentication. A vendor puts its vendorId in the body of each write and in the query of each read; a seller puts its sellerId in the body. The service checks that what you touch belongs to that id. This is a consistency check, not a security control."
+      "body": "There is no authentication. You choose a partnerId when you apply, and it becomes your sellerId or vendorId. A vendor puts its vendorId in the body of each write and in the query of each read; a seller puts its sellerId in the body. The service checks that what you touch belongs to that id. This is a consistency check, not a security control."
     },
     {
       "id": "paging",
@@ -189,7 +199,7 @@
     {
       "id": "eventual",
       "title": "Services learn about each other a moment later",
-      "body": "The four services share facts through events, not calls. A node activated or a pack level declared a second ago may not be known to the next service yet, so a refusal immediately after set-up can pass on a retry."
+      "body": "The services share facts through events. An application that reads APPROVED, a node activated or a pack level declared a second ago may not be known to the next service yet, so a refusal immediately after can pass on a retry."
     }
   ]
 }

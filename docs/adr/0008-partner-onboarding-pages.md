@@ -55,4 +55,29 @@
   redirected by nginx (`try_files $uri $uri/`, `absolute_redirect off`); the smoke test asserts
   it.
 - **Not decided here**: real self-registration (an application that is reviewed and approved)
-  is domain work in the fleet, not a page. The owner deferred it.
+  is domain work in the fleet, not a page. The owner deferred it. (Superseded by the amendment
+  below.)
+
+## Amendment (2026-12-27): both lanes start with the application
+
+- **Context**: `partner-onboarding` v0.1.0 was released. A company submits an application, a
+  network partner manager starts the review and approves or rejects it, and
+  `PartnerApplicationApproved` makes `seller-inbound` (v0.1.11) and `vendor-connectivity`
+  (v0.1.17) open the accounts. It is registered in `warehouse-infra` and not yet deployed: the
+  study cluster cannot run it at the time of writing.
+- **Decision**: both lanes start with the application and the status reads; review and decision
+  are shown as the partner manager's steps; the account appears from the approval event and is
+  read back (`getVendor`; a seller has no account read, so `getSellerScorecard`).
+  `onboardSeller` and `onboardVendor` leave the steps and stay named in a tip as the manager's
+  direct way to open an account. Gaps G1 and G2 now say what is still missing: no sign-up page
+  and no deployment; no identity check and no notification.
+- **Released is not deployed**: `portal.json` carries one `availability` sentence, shown on the
+  overview, both lanes and the conventions page, and `check.mjs` requires it on the first three.
+  It also requires each lane to start with the partner's `submitApplication` and the approval to
+  be the manager's. Remove the sentence only after the services run on the cluster.
+- **Run**: the marks come from a second hand run (five services from `origin/develop`, own
+  Postgres and Kafka, no gateway): both journeys, the accounts opened only by events, plus
+  rejection, withdrawal and the duplicate-id refusal. The run also showed that
+  `createInboundPlan` accepts a case-packed line that is not a whole number of cases, and an
+  item that does not exist, although the `seller-inbound` API reference says the quantity is
+  checked; the pages describe the behaviour seen, and the fix belongs to that service.

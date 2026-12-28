@@ -191,7 +191,7 @@ for (const pg of esPages) {
 }
 
 // partner onboarding: overview, one page per lane, conventions, reference (scripts/onboarding.mjs)
-const onbPages = renderOnboarding({ data: onboarding, cfg, updatedLabel: dt(onboarding.generatedAt) });
+const onbPages = renderOnboarding({ data: onboarding, cfg, updatedLabel: dt(onboarding.generatedAt), boards: new Set(Object.keys(eventstorming.contexts)) });
 for (const pg of onbPages) {
   let html = pg.html;
   for (const [from, to] of hashed) html = html.split(`"${from}"`).join(`"${to}"`);
